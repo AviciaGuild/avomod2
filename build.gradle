@@ -85,3 +85,18 @@ publishing {
 loom {
     accessWidenerPath = file("src/main/resources/avomod2.accesswidener")
 }
+
+// Client game tests ("Playwright for Minecraft"). Lives in src/gametest, never shipped in the mod jar.
+// Run with: ./gradlew runClientGameTest   (screenshots: build/run/clientGameTest/screenshots)
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "avomod2-test"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+        // Keep the run dir between runs so the cached Wynncraft item data (config/all-wynncraft-items-backup.json)
+        // survives and later runs don't have to re-download every item page.
+        clearRunDirectory = false
+    }
+}

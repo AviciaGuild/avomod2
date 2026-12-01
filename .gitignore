@@ -116,3 +116,9 @@ run/
 
 # Avoid ignoring Gradle wrapper jar file (.jar files are usually ignored)
 !gradle-wrapper.jar
+
+# Local-only test assets (e.g. third-party resource packs) - never commit
+testdata/
+
+# Game logs from runs started at the repo root
+/logs/
