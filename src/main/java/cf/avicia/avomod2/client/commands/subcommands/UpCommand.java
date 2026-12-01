@@ -1,5 +1,6 @@
 package cf.avicia.avomod2.client.commands.subcommands;
 
+import cf.avicia.avomod2.client.commands.CommandFeedback;
 import cf.avicia.avomod2.utils.Utils;
 import cf.avicia.avomod2.webrequests.aviciaapi.UpTimes;
 import com.google.gson.JsonElement;
@@ -25,7 +26,7 @@ public class UpCommand {
                         int amount = Integer.parseInt(getString(context, "amount"));
                         sendWorldAges(context, amount);
                     } catch (NumberFormatException e) {
-                        context.getSource().sendFeedback(Text.of("§cInvalid amount entered"));
+                        CommandFeedback.send(context, Text.of("§cInvalid amount entered"));
                     }
                     return 0;
                 }).then(ClientCommandManager.argument("minAge", word()).executes(context -> {
@@ -34,7 +35,7 @@ public class UpCommand {
                         int amount = Integer.parseInt(getString(context, "amount"));
                         sendWorldAges(context, amount, minAge);
                     } catch (NumberFormatException e) {
-                        context.getSource().sendFeedback(Text.of("§cInvalid amount entered"));
+                        CommandFeedback.send(context, Text.of("§cInvalid amount entered"));
                     }
                     return 0;
                 })))
@@ -46,23 +47,23 @@ public class UpCommand {
 
     private static void sendWorldAges(CommandContext<FabricClientCommandSource> context, int amountToSend, int minAge) {
         if (amountToSend <= 0) {
-            context.getSource().sendFeedback(Text.literal("§cNo worlds match your criteria"));
+            CommandFeedback.send(context, Text.literal("§cNo worlds match your criteria"));
             return;
         }
         Thread thread = new Thread(() -> {
-            context.getSource().sendFeedback(Text.literal(String.format("§bShowing %s worlds with minimum age %sm:", amountToSend, minAge)));
+            CommandFeedback.send(context, Text.literal(String.format("§bShowing %s worlds with minimum age %sm:", amountToSend, minAge)));
             UpTimes upTimes = new UpTimes();
             int iterations = 0;
             ArrayList<Map.Entry<String, JsonElement>> worldUpTimeData = upTimes.getWorldUpTimeData();
             if (worldUpTimeData == null) {
-                context.getSource().sendFeedback(Text.literal("§cThere was an error retrieving the world data"));
+                CommandFeedback.send(context, Text.literal("§cThere was an error retrieving the world data"));
                 return;
             }
             for (Map.Entry<String, JsonElement> worldData : worldUpTimeData) {
                 if (iterations >= amountToSend) break;
                 int worldAge = upTimes.getAge(worldData.getKey());
                 if (worldAge >= minAge) {
-                    context.getSource().sendFeedback(Utils.makeMessageThatRunsCommand("§6" + worldData.getKey() + ": §a" + Utils.getReadableTime(worldAge), "/switch " + worldData.getKey()));
+                    CommandFeedback.send(context, Utils.makeMessageThatRunsCommand("§6" + worldData.getKey() + ": §a" + Utils.getReadableTime(worldAge), "/switch " + worldData.getKey()));
                     iterations++;
                 }
             }

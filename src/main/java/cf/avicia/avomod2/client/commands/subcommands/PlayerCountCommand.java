@@ -1,5 +1,6 @@
 package cf.avicia.avomod2.client.commands.subcommands;
 
+import cf.avicia.avomod2.client.commands.CommandFeedback;
 import cf.avicia.avomod2.utils.Utils;
 import cf.avicia.avomod2.webrequests.wynnapi.PlayerList;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -19,10 +20,10 @@ public class PlayerCountCommand {
                                 String world = getString(context, "world");
                                 PlayerList playerList = new PlayerList();
                                 int playerCount = playerList.getAmountOfWorldPlayers(world);
-                                if (playerCount != -1) {
-                                    context.getSource().sendFeedback(Text.literal("§b" + Utils.getFormattedWorld(world) + "§7 has §b" + playerCount + "§7 players online."));
+                                if (playerCount > 0) { // The API only lists players, so an empty world looks the same as a world that is down
+                                    CommandFeedback.send(context, Text.literal("§b" + Utils.getFormattedWorld(world) + "§7 has §b" + playerCount + "§7 players online."));
                                 } else {
-                                    context.getSource().sendFeedback(Text.literal("§4" + Utils.getFormattedWorld(world) + "§c is not online"));
+                                    CommandFeedback.send(context, Text.literal("§4" + Utils.getFormattedWorld(world) + "§c is not online"));
                                 }
                             });
                             thread.start();

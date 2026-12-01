@@ -54,6 +54,17 @@ public class AvoModClientGameTest implements FabricClientGameTest {
             try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
                 sp.getClientWorld().waitForChunksRender();
                 ctx.takeScreenshot("02-world");
+
+                // /am commands against the live official API (output checked via chat screenshot)
+                for (String command : List.of("am om AVO", "am om avo", "am om Avicia", "am om ZZQX", "am pc EU1", "am ls zzqqxx_nobody_123", "am pg zzqqxx_nobody_123", "am find zzqqxx_nobody_123")) {
+                    ctx.runOnClient(c -> c.player.networkHandler.sendChatCommand(command));
+                }
+                ctx.waitTicks(100);
+                ctx.setScreen(() -> new net.minecraft.client.gui.screen.ChatScreen("", false));
+                ctx.waitTicks(5);
+                ctx.takeScreenshot("02a-commands");
+                ctx.setScreen(() -> null);
+
                 measure(ctx, "baseline (no screen)");
 
                 // --- Inventory while the API download is running (progress bar visible) ---
