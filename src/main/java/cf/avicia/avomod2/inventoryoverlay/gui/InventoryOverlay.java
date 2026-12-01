@@ -151,7 +151,11 @@ public class InventoryOverlay {
     }
 
     private String getProgressText() {
-        return ItemsDataHandler.isCurrentlyFetchingItemData ? ItemsDataHandler.itemFetchProgress : "Preparing items...";
+        String progress = ItemsDataHandler.itemFetchProgress;
+        if (!ItemsDataHandler.isCurrentlyFetchingItemData) {
+            return "Preparing items...";
+        }
+        return progress == null || progress.isBlank() ? "Loading items..." : progress; // never show an empty bar
     }
 
     public ActionResult onMouseScroll(double mouseX, double mouseY, double verticalAmount) {

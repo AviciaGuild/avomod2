@@ -1,5 +1,6 @@
 package cf.avicia.avomod2.client.commands.subcommands;
 
+import cf.avicia.avomod2.client.commands.CommandFeedback;
 import cf.avicia.avomod2.utils.Utils;
 import cf.avicia.avomod2.webrequests.wynnapi.GuildStats;
 import cf.avicia.avomod2.webrequests.wynnapi.PlayerStats;
@@ -26,13 +27,13 @@ public class PlayerGuildCommand {
                                 String guildRank = playerStats.getGuildRank();
                                 if (formattedUsername != null && guildName != null && guildRank != null) {
                                     GuildStats guildStats = new GuildStats(guildName);
-                                    context.getSource().sendFeedback(Text.literal(
+                                    CommandFeedback.send(context, Text.literal(
                                             "§b" + formattedUsername + "§7 is a §b" + Utils.firstLetterCapital(guildRank) + "§7 in the guild §b" + guildName + "§3 [§b" + guildTag +
                                                     "§3]§7. They have been in the guild for §b" + guildStats.getTimeInGuild(formattedUsername)));
                                 } else if (formattedUsername == null) {
-                                    context.getSource().sendFeedback(Text.literal("§4" + username + "§c is not a Wynncraft player!"));
+                                    CommandFeedback.send(context, Text.literal("§4" + username + "§c is not a Wynncraft player!"));
                                 } else {
-                                    context.getSource().sendFeedback(Text.literal("§b" + formattedUsername + "§7 is not in a guild!"));
+                                    CommandFeedback.send(context, Text.literal("§b" + formattedUsername + "§7 is not in a guild!"));
                                 }
                             });
                             thread.start();

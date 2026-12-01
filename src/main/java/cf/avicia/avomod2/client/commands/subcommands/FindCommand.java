@@ -1,5 +1,6 @@
 package cf.avicia.avomod2.client.commands.subcommands;
 
+import cf.avicia.avomod2.client.commands.CommandFeedback;
 import cf.avicia.avomod2.webrequests.wynnapi.PlayerStats;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
@@ -20,12 +21,12 @@ public class FindCommand {
                                 String formattedUsername = playerStats.getUsername();
                                 String world = playerStats.getServer();
                                 if (formattedUsername != null && world != null) {
-                                    context.getSource().sendFeedback(Text.literal(
+                                    CommandFeedback.send(context, Text.literal(
                                             "§b" + formattedUsername + "§7 is online on §b" + world));
                                 } else if (formattedUsername == null) {
-                                    context.getSource().sendFeedback(Text.literal("§4" + username + "§c is not a Wynncraft player!"));
+                                    CommandFeedback.send(context, Text.literal("§4" + username + "§c is not a Wynncraft player!"));
                                 } else {
-                                    context.getSource().sendFeedback(Text.literal("§4" + formattedUsername + "§c is not online!"));
+                                    CommandFeedback.send(context, Text.literal("§4" + formattedUsername + "§c is not online!"));
                                 }
                             });
                             thread.start();

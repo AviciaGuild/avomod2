@@ -1,8 +1,7 @@
 package cf.avicia.avomod2.client.commands.subcommands;
 
-import cf.avicia.avomod2.webrequests.aviciaapi.GuildNameFromTag;
+import cf.avicia.avomod2.client.commands.CommandFeedback;
 import cf.avicia.avomod2.webrequests.wynnapi.GuildStats;
-import cf.avicia.avomod2.webrequests.wynnapi.PlayerList;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -25,41 +24,28 @@ public class OnlineMembersCommand {
                             Thread thread = new Thread(() -> {
                                 try {
                                     String guildName = getString(context, "guildName");
-                                    if (canBeGuildTag(guildName)) {
-                                        GuildNameFromTag guildNameFromTag = new GuildNameFromTag(guildName);
-                                        if (guildNameFromTag.hasMatch()) {
-                                            String matchingGuild = guildNameFromTag.getName();
-                                            if (matchingGuild != null) {
-                                                if (guildNameFromTag.hasMultipleMatches()) {
-                                                    context.getSource().sendFeedback(Text.literal("§eMultiple guilds match your query: §6" + guildNameFromTag.getFormattedListOfMatches()));
-                                                    context.getSource().sendFeedback(Text.literal("§eChoosing: §6" + matchingGuild));
-                                                }
-                                                guildName = matchingGuild;
-                                            }
-                                        }
-                                    }
-                                    GuildStats guildStats = new GuildStats(guildName);
-                                    PlayerList playerList = new PlayerList();
-                                    JsonArray guildMembers = guildStats.getMembers();
+                                    // Official API: tag or name lookup, and member entries include online status
+                                    GuildStats guildStats = GuildStats.lookup(guildName);
+                                    JsonArray guildMembers = guildStats == null ? null : guildStats.getMembers();
                                     List<String> membersWithRankFormatting = new ArrayList<>();
                                     if (guildMembers != null) {
                                         for (JsonElement guildMember : guildMembers) {
                                             JsonObject memberData = guildMember.getAsJsonObject();
-                                            if (playerList.isPlayerOnline(memberData.get("name").getAsString())) {
+                                            if (memberData.has("online") && memberData.get("online").getAsBoolean()) {
                                                 membersWithRankFormatting.add(guildStats.getWithRankFormatting(memberData.get("name").getAsString()));
                                             }
                                         }
                                         membersWithRankFormatting.sort(String::compareToIgnoreCase);
-                                        context.getSource().sendFeedback(Text.literal("§b" + guildStats.getName() + "§3 [§b" + guildStats.getPrefix() + "§3]§7 has §b"
+                                        CommandFeedback.send(context, Text.literal("§b" + guildStats.getName() + "§3 [§b" + guildStats.getPrefix() + "§3]§7 has §b"
                                                 + membersWithRankFormatting.size() + "§7 of §b" + guildMembers.size() + "§7 members online: §b" + String.join(", ", membersWithRankFormatting)
                                                 .replaceAll("\\*", "\u2605") // Make the guild stars look good
                                         ));
                                     } else {
-                                        context.getSource().sendFeedback(Text.literal("§cGuild §4" + guildName + "§c not found"));
+                                        CommandFeedback.send(context, Text.literal("§cGuild §4" + guildName + "§c not found"));
                                     }
                                 } catch (Exception e) {
                                     e.printStackTrace();
-                                    context.getSource().sendFeedback(Text.literal("§cGuild not found"));
+                                    CommandFeedback.send(context, Text.literal("§cGuild not found"));
                                 }
                             });
                             thread.start();
@@ -67,9 +53,6 @@ public class OnlineMembersCommand {
                         }));
     }
 
-    private static boolean canBeGuildTag(String name) {
-        return (name.length() == 3 || name.length() == 4);
-    }
 
 
 }

@@ -7,20 +7,62 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 
 public class GuildStats {
 
+    private static final String GUILD_API = "https://api.wynncraft.com/v3/guild/";
     private JsonObject guildData = null;
 
     public GuildStats(String guildName) {
+        this.guildData = fetch(GUILD_API + encode(guildName));
+    }
+
+    private GuildStats(JsonObject guildData) {
+        this.guildData = guildData;
+    }
+
+    /**
+     * Finds a guild by tag or name using only the official API. Tag lookups are case-sensitive, so a 3-4 character
+     * query is tried as typed, then uppercased, before being treated as a guild name.
+     * @return the guild, or null if nothing matched
+     */
+    public static GuildStats lookup(String tagOrName) {
+        String query = tagOrName.trim();
+        if (query.length() == 3 || query.length() == 4) {
+            JsonObject byTag = fetch(GUILD_API + "prefix/" + encode(query));
+            if (byTag == null && !query.equals(query.toUpperCase())) {
+                byTag = fetch(GUILD_API + "prefix/" + encode(query.toUpperCase()));
+            }
+            if (byTag != null) {
+                return new GuildStats(byTag);
+            }
+        }
+        JsonObject byName = fetch(GUILD_API + encode(query));
+        return byName == null ? null : new GuildStats(byName);
+    }
+
+    /** Returns the guild JSON, or null if the request failed or the API returned an error (e.g. 404 not found). */
+    private static JsonObject fetch(String url) {
         try {
-            this.guildData = new Gson().fromJson(WebRequest.getData("https://api.wynncraft.com/v3/guild/" + guildName.replaceAll(" ", "%20")), JsonObject.class);
+            JsonObject json = new Gson().fromJson(WebRequest.getData(url), JsonObject.class);
+            return json == null || json.has("error") ? null : json;
         } catch (Exception e) {
             e.printStackTrace();
+            return null;
         }
+    }
+
+    private static String encode(String s) {
+        return URLEncoder.encode(s, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    public boolean exists() {
+        return guildData != null;
     }
 
     public String getName() {

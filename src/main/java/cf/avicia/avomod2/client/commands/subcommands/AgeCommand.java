@@ -1,5 +1,6 @@
 package cf.avicia.avomod2.client.commands.subcommands;
 
+import cf.avicia.avomod2.client.commands.CommandFeedback;
 import cf.avicia.avomod2.utils.Utils;
 import cf.avicia.avomod2.webrequests.aviciaapi.UpTimes;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -19,9 +20,9 @@ public class AgeCommand {
                             Thread thread = new Thread(() -> {
                                 UpTimes upTimes = new UpTimes();
                                 if (upTimes.isUp(world)) {
-                                    context.getSource().sendFeedback(Text.literal("§6" + world + "§7 is §a" + Utils.getReadableTime(upTimes.getAge(world)) + "§7 old"));
+                                    CommandFeedback.send(context, Text.literal("§6" + world + "§7 is §a" + Utils.getReadableTime(upTimes.getAge(world)) + "§7 old"));
                                 } else {
-                                    context.getSource().sendFeedback(Text.literal("§4" + world + "§c is not up"));
+                                    CommandFeedback.send(context, Text.literal("§4" + world + "§c is not up"));
                                 }
                             });
                             thread.start();

@@ -1,5 +1,6 @@
 package cf.avicia.avomod2.client.commands.subcommands;
 
+import cf.avicia.avomod2.client.commands.CommandFeedback;
 import cf.avicia.avomod2.client.eventhandlers.hudevents.WarTracker;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -43,6 +44,6 @@ public class WarsCommand {
             plural = "s";
         }
         String outputMessage = String.format("§aYou have done §6 %s §bwar%s since §6 %s \n§dOnly wars done with avomod active are counted.", wars, plural, new Date(since));
-        context.getSource().sendFeedback(Text.literal(outputMessage));
+        CommandFeedback.send(context, Text.literal(outputMessage));
     }
 }

@@ -1,5 +1,6 @@
 package cf.avicia.avomod2.client.commands.subcommands;
 
+import cf.avicia.avomod2.client.commands.CommandFeedback;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.utils.Utils;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -32,7 +33,7 @@ public class CongratulateCommand {
                                     congratulateWorthyPlayers.remove(username);
                                 }
                             } else {
-                                context.getSource().sendFeedback(Text.literal(String.format("§b%s §7has nothing to be congratulated for!", username)));
+                                CommandFeedback.send(context, Text.literal(String.format("§b%s §7has nothing to be congratulated for!", username)));
                             }
                             return 0;
                         }));
