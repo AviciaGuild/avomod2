@@ -13,7 +13,7 @@ import java.awt.*;
 import java.text.DecimalFormat;
 
 public class SearchTextFieldWidget extends TextFieldWidget {
-    long lastClick = 0;
+    private boolean lastClickToggled = false;
     public SearchTextFieldWidget(TextRenderer textRenderer, int x, int y, int width, int height, Text text) {
         super(textRenderer, x, y, width, height, null, text);
     }
@@ -23,10 +23,14 @@ public class SearchTextFieldWidget extends TextFieldWidget {
         super.onClick(click, doubled);
         this.setFocused(true);
         InventoryOverlay.isInteractedWith = true;
-        if (System.currentTimeMillis() - lastClick < 200) {
+        // Use Minecraft's own double-click detection (same window as the rest of the game) instead of a stricter
+        // custom 200ms timer, and ignore the third click of a triple click so it doesn't toggle straight back.
+        if (doubled && !lastClickToggled) {
             InventoryOverlay.highlightSearchedString = !InventoryOverlay.highlightSearchedString;
+            lastClickToggled = true;
+        } else {
+            lastClickToggled = false;
         }
-        lastClick = System.currentTimeMillis();
     }
 
     private String evaluateExpression() {
