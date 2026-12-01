@@ -45,7 +45,11 @@ public class InventoryOverlay {
     private final Consumer<String> onSearchFieldChange;
     private final SearchTextFieldWidget searchTextFieldWidget;
     private final CheckboxWidget searchLoreCheckbox;
-    private boolean hasChanged = true;
+    private volatile boolean hasChanged = true; // also set from the item download thread (retry callback)
+    private boolean wasFetching;
+    @Nullable
+    private RegularButtonWidget progressBarButton;
+    private String shownProgress = "";
     private final int slotSize = 20;
     private final int pageControlHeight = 40;
     private final int filterHeight = 40;
@@ -72,36 +76,54 @@ public class InventoryOverlay {
         }).build();
         this.searchLoreCheckbox.setTooltip(Tooltip.of(Text.of("Search Lore")));
         preExistingButtons = new ArrayList<>(Screens.getButtons(screen));
+        wasFetching = ItemsDataHandler.isCurrentlyFetchingItemData;
         sortings = List.of(new Pair<>("Rarity", "By Rarity"), new Pair<>("A-Z", "Alphabetically"), new Pair<>("Lvl↑", "By Level Ascending"), new Pair<>("Lvl↓", "By Level Descending"), new Pair<>("Type", "By Type"), new Pair<>("Filter", "By Active Filter"));
         if (items != null) {
-            updateSort();
+            ensureSorted();
             updatePageCounts(items.size());
         }
     }
 
     public void redraw() {
+        // Called every frame. Only rebuild the widgets when something actually changed; while items are loading,
+        // just update the progress bar text in place instead of rebuilding everything each frame.
+        // Item stacks are built in the background; pick up a newly built list (first build, or new API data) when ready.
+        List<Pair<ItemStack, WynnItem>> latestItems = ItemStackBuilder.getAllItems(ItemsDataHandler.items);
+        if (latestItems != items) {
+            items = latestItems;
+            ensureSorted();
+            hasChanged = true;
+        }
+        boolean fetching = ItemsDataHandler.isCurrentlyFetchingItemData || (items == null && ItemStackBuilder.isBuilding());
+        if (fetching != wasFetching) {
+            wasFetching = fetching;
+            hasChanged = true;
+        }
         if (!hasChanged) {
+            if (progressBarButton != null && !shownProgress.equals(getProgressText())) {
+                shownProgress = getProgressText();
+                progressBarButton.setMessage(Text.of(shownProgress));
+            }
             return;
         }
         hasChanged = false;
+        progressBarButton = null;
         Screens.getButtons(screen).clear();
         Screens.getButtons(screen).addAll(preExistingButtons);
         Screens.getButtons(screen).add(searchTextFieldWidget);
         Screens.getButtons(screen).add(searchLoreCheckbox);
         if (shouldRenderItems()) {
-            if (ItemsDataHandler.isCurrentlyFetchingItemData) {
-                RegularButtonWidget progressBarButton = new RegularButtonWidget(scaledWidth / 2 - overlayWidth / 2, 0, overlayWidth, 20, Text.of(ItemsDataHandler.itemFetchProgress), Text.of("The first load takes a while due to API limitations."), button -> {});
+            if (fetching) {
+                shownProgress = getProgressText();
+                progressBarButton = new RegularButtonWidget(scaledWidth / 2 - overlayWidth / 2, 0, overlayWidth, 20, Text.of(shownProgress), Text.of("The first load takes a while due to API limitations."), button -> {});
                 Screens.getButtons(screen).add(progressBarButton);
-                hasChanged = true;
             }
-            if (items == null && !ItemsDataHandler.isCurrentlyFetchingItemData) {
-                {
+            if (items == null) {
+                if (!fetching) {
                     Screens.getButtons(screen).add(new RegularButtonWidget(startX, 0, overlayWidth, 20, Text.of("Error fetching items"), Text.of("Click here to retry"), button -> {
                         button.setMessage(Text.of("Retrying..."));
-                        ItemsDataHandler.updateItemsFromAPI(stringWynnItemMap -> {
-                            this.items = ItemStackBuilder.getAllItems(stringWynnItemMap);
-                            hasChanged = true;
-                        });
+                        // The new data is picked up by the item check at the top of redraw() once it's built
+                        ItemsDataHandler.updateItemsFromAPI(stringWynnItemMap -> hasChanged = true);
                     }));
                 }
                 return;
@@ -126,6 +148,10 @@ public class InventoryOverlay {
         } else if (items != null) {
             updatePageCounts(items.size());
         }
+    }
+
+    private String getProgressText() {
+        return ItemsDataHandler.isCurrentlyFetchingItemData ? ItemsDataHandler.itemFetchProgress : "Preparing items...";
     }
 
     public ActionResult onMouseScroll(double mouseX, double mouseY, double verticalAmount) {
@@ -247,11 +273,38 @@ public class InventoryOverlay {
         return filteredItems;
     }
 
+    // The item list is shared between screens (cached in ItemStackBuilder) and sorted in place, so remember which list
+    // is already in which order. Sorting ~6800 items from scratch is the slowest part of opening a screen.
+    private static List<Pair<ItemStack, WynnItem>> sortedList = null;
+    private static int sortedIndex = -1;
+
+    /** Sorts {@code items} for the currently selected sorting. Also called on the item builder thread for new data. */
+    public static synchronized void sortForCurrentSorting(List<Pair<ItemStack, WynnItem>> items) {
+        sortItems(items, sortingIndex);
+        sortedList = items;
+        sortedIndex = sortingIndex;
+    }
+
+    private static synchronized boolean isSortedForCurrentSorting(List<Pair<ItemStack, WynnItem>> items) {
+        return items == sortedList && sortingIndex == sortedIndex;
+    }
+
+    private void ensureSorted() {
+        if (items != null && !isSortedForCurrentSorting(items)) {
+            updateSort();
+        }
+    }
+
     private void updateSort() {
-        // Always make sure items are secondarily sorted by level
         if (items == null) {
             return;
         }
+        sortForCurrentSorting(items);
+        hasChanged = true;
+    }
+
+    private static void sortItems(List<Pair<ItemStack, WynnItem>> items, int sortingIndex) {
+        // Always make sure items are secondarily sorted by level
         items.sort(Comparator.comparing(o -> -o.getB().requirements.level));
         switch (sortingIndex) {
             case 0 -> {
@@ -267,7 +320,6 @@ public class InventoryOverlay {
             case 4 ->
                     items.sort(Comparator.comparing(itemStackWynnItemPair -> itemStackWynnItemPair.getB().getItemTypeValue()));
         }
-        hasChanged = true;
     }
 
     private void updatePageCounts(int itemAmount) {

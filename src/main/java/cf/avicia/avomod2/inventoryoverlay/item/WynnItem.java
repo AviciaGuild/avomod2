@@ -111,31 +111,22 @@ public class WynnItem {
         }
     }
 
-    public int getItemTypeValue() {
-        try {
-            Map<String, Integer> itemValue = new HashMap<>();
-            int counter = 0;
-            itemValue.put("helmet", counter++);
-            itemValue.put("chestplate", counter++);
-            itemValue.put("leggings", counter++);
-            itemValue.put("boots", counter++);
-            itemValue.put("bow", counter++);
-            itemValue.put("dagger", counter++);
-            itemValue.put("relik", counter++);
-            itemValue.put("spear", counter++);
-            itemValue.put("wand", counter++);
-            itemValue.put("ring", counter++);
-            itemValue.put("bracelet", counter++);
-            itemValue.put("necklace", counter++);
-            itemValue.put("tome", counter++);
-            itemValue.put("charm", counter++);
-            itemValue.put("material", counter++);
-            itemValue.put("ingredient", counter++);
-            String typeStr = subType != null ? subType : type;
-            return itemValue.getOrDefault(typeStr, 100);
-        } catch (Exception e) {
-            return 100;
+    // Built once: this is called from sort comparators (tens of thousands of times per sort)
+    private static final Map<String, Integer> ITEM_TYPE_ORDER = buildItemTypeOrder();
+
+    private static Map<String, Integer> buildItemTypeOrder() {
+        Map<String, Integer> itemValue = new HashMap<>();
+        int counter = 0;
+        for (String type : List.of("helmet", "chestplate", "leggings", "boots", "bow", "dagger", "relik", "spear", "wand",
+                "ring", "bracelet", "necklace", "tome", "charm", "material", "ingredient")) {
+            itemValue.put(type, counter++);
         }
+        return Map.copyOf(itemValue);
+    }
+
+    public int getItemTypeValue() {
+        String typeStr = subType != null ? subType : type;
+        return typeStr == null ? 100 : ITEM_TYPE_ORDER.getOrDefault(typeStr, 100);
     }
 
     public int getBackgroundColor() {

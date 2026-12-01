@@ -152,7 +152,11 @@ public class InventoryOverlayUtils {
     public static boolean itemMatches(ItemStack itemStack, String query, boolean searchLore) {
         String itemName = itemStack.getName().getString();
         if (itemName.equals("Air")) return false;
-        String lore = String.join("\n", itemStack.getTooltip(Item.TooltipContext.DEFAULT, MinecraftClient.getInstance().player, TooltipType.ADVANCED).stream().map(Text::getString).toList());
+        if (query.isBlank()) return true; // Same result as the loop below (every name contains ""), without the cost
+        // Building the full tooltip is expensive (called for every item on every overlay rebuild), so only do it when needed
+        String lore = searchLore
+                ? String.join("\n", itemStack.getTooltip(Item.TooltipContext.DEFAULT, MinecraftClient.getInstance().player, TooltipType.ADVANCED).stream().map(Text::getString).toList())
+                : "";
         // Split the query by OR (|) and AND (,) operators
         String[] orConditions = query.split("\\|");
         for (String orCondition : orConditions) {
