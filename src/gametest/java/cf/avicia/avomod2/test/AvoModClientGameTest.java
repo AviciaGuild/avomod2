@@ -1,0 +1,263 @@
+package cf.avicia.avomod2.test;
+
+import cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay;
+import cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.block.Blocks;
+import net.minecraft.block.entity.ChestBlockEntity;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
+import net.minecraft.client.gui.screen.ingame.InventoryScreen;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * End-to-end smoke + performance test for the inventory item overlay.
+ * Output: screenshots in build/run/clientGameTest/screenshots, report in build/run/clientGameTest/avomod-test-report.txt,
+ * and log lines prefixed with [AVOTEST].
+ */
+@SuppressWarnings("UnstableApiUsage")
+public class AvoModClientGameTest implements FabricClientGameTest {
+    private static final long ITEM_LOAD_TIMEOUT_MS = 15 * 60 * 1000L;
+    private static final int SAMPLE_FRAMES = 200;
+    private final List<String> report = new ArrayList<>();
+
+    @Override
+    public void runTest(ClientGameTestContext ctx) {
+        try {
+            // On startup the mod loads the cached item backup (if any) and then re-downloads everything in the
+            // background. With a cache present we get into the world while that download is still running.
+            clearOldScreenshots(ctx);
+            // Stable frame pacing: no vsync, uncapped FPS, and no AFK throttling (which otherwise drops to ~30fps
+            // after a minute without input, i.e. during the long item-download wait).
+            ctx.runOnClient(c -> {
+                c.options.getEnableVsync().setValue(false);
+                c.options.getMaxFps().setValue(260); // 260 = "Unlimited"
+                c.options.getInactivityFpsLimit().setValue(net.minecraft.client.option.InactivityFpsLimit.MINIMIZED);
+            });
+            waitForAnyItems(ctx);
+            enableLocalResourcePacks(ctx);
+            ctx.takeScreenshot("01-title");
+
+            try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+                sp.getClientWorld().waitForChunksRender();
+                ctx.takeScreenshot("02-world");
+                measure(ctx, "baseline (no screen)");
+
+                // --- Inventory while the API download is running (progress bar visible) ---
+                boolean simulated = !ItemsDataHandler.isCurrentlyFetchingItemData;
+                if (simulated) {
+                    // Cold run: download already finished. Fake the flag so the same UI path is exercised.
+                    ctx.runOnClient(c -> ItemsDataHandler.isCurrentlyFetchingItemData = true);
+                }
+                String tag = simulated ? " [simulated]" : " [real]";
+                ctx.setScreen(() -> new InventoryScreen(MinecraftClient.getInstance().player));
+                ctx.waitForScreen(InventoryScreen.class);
+                measure(ctx, "LOADING inventory, collapsed" + tag);
+                expandOverlay(ctx);
+                measure(ctx, "LOADING inventory, expanded" + tag);
+                ctx.takeScreenshot("02b-inventory-loading");
+                ctx.setScreen(() -> null);
+                ctx.waitTicks(5);
+                if (simulated) {
+                    ctx.runOnClient(c -> ItemsDataHandler.isCurrentlyFetchingItemData = false);
+                }
+                ctx.runOnClient(c -> InventoryOverlay.isInteractedWith = false);
+                waitForFetchDone(ctx);
+                measure(ctx, "baseline after load (no screen)");
+
+                // --- Player inventory ---
+                timedOpen(ctx, "open InventoryScreen", c -> c.setScreen(new InventoryScreen(c.player)));
+                ctx.waitForScreen(InventoryScreen.class);
+                measure(ctx, "inventory, overlay collapsed");
+                ctx.takeScreenshot("03-inventory-collapsed");
+
+                expandOverlay(ctx);
+                measure(ctx, "inventory, overlay expanded");
+                ctx.takeScreenshot("04-inventory-expanded");
+                ctx.setScreen(() -> null);
+                ctx.waitTicks(5);
+
+                // --- Double chest full of items (closest local stand-in for a Wynncraft container) ---
+                sp.getServer().runOnServer(server -> {
+                    ServerPlayerEntity player = server.getPlayerManager().getPlayerList().getFirst();
+                    ServerWorld world = server.getOverworld();
+                    BlockPos pos = player.getBlockPos().add(2, 0, 0);
+                    world.setBlockState(pos, Blocks.CHEST.getDefaultState());
+                    ChestBlockEntity chest = (ChestBlockEntity) world.getBlockEntity(pos);
+                    ItemStack[] samples = {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.BOW), new ItemStack(Items.LEATHER_HELMET), new ItemStack(Items.SHEARS), new ItemStack(Items.POTION)};
+                    for (int i = 0; i < chest.size(); i++) chest.setStack(i, samples[i % samples.length].copy());
+                    player.openHandledScreen(chest);
+                });
+                long t0 = System.nanoTime();
+                ctx.waitForScreen(GenericContainerScreen.class);
+                log(String.format("open chest (server round trip + init) took %.1f ms wall", (System.nanoTime() - t0) / 1e6));
+                measure(ctx, "chest, overlay collapsed");
+                ctx.takeScreenshot("05-chest-collapsed");
+                expandOverlay(ctx);
+                measure(ctx, "chest, overlay expanded");
+                ctx.takeScreenshot("06-chest-expanded");
+
+                // Simulate typing into the search bar (realistic input path, triggers re-filtering)
+                ctx.getInput().typeChars("sword");
+                ctx.waitTicks(5);
+                measure(ctx, "chest, overlay expanded, search 'sword'");
+                ctx.takeScreenshot("07-chest-search");
+                ctx.setScreen(() -> null);
+            }
+        } finally {
+            writeReport(ctx);
+        }
+    }
+
+    /**
+     * Copies resource packs from <project>/testdata/resourcepacks (gitignored, e.g. the Wynncraft pack) into the
+     * test run dir and enables them. Skipped silently if none are present.
+     * Override the source folder with -Davomod.test.resourcepacks=/some/path.
+     */
+    private void enableLocalResourcePacks(ClientGameTestContext ctx) {
+        Path runDir = ctx.computeOnClient(c -> c.runDirectory.toPath().toAbsolutePath());
+        Path source = Path.of(System.getProperty("avomod.test.resourcepacks",
+                runDir.resolve("../../../testdata/resourcepacks").normalize().toString()));
+        List<String> names = new ArrayList<>();
+        try {
+            if (!Files.isDirectory(source)) {
+                log("no local resource packs (" + source + " missing) - running with vanilla textures");
+                return;
+            }
+            Path target = runDir.resolve("resourcepacks");
+            Files.createDirectories(target);
+            try (var stream = Files.list(source)) {
+                for (Path p : stream.filter(p -> p.toString().endsWith(".zip")).toList()) {
+                    Files.copy(p, target.resolve(p.getFileName()), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    names.add(p.getFileName().toString());
+                }
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to copy resource packs from " + source, e);
+        }
+        if (names.isEmpty()) {
+            log("no .zip resource packs in " + source + " - running with vanilla textures");
+            return;
+        }
+        java.util.concurrent.CompletableFuture<?> reload = ctx.computeOnClient(c -> {
+            var manager = c.getResourcePackManager();
+            manager.scanPacks();
+            for (String name : names) {
+                if (!manager.enable("file/" + name)) {
+                    throw new AssertionError("Resource pack not found by manager: file/" + name + " (available: " + manager.getIds() + ")");
+                }
+            }
+            return c.reloadResources();
+        });
+        ctx.waitFor(c -> reload.isDone(), 20 * 120);
+        List<String> enabled = new ArrayList<>(ctx.computeOnClient(c -> c.getResourcePackManager().getEnabledIds()));
+        log("resource packs enabled: " + enabled);
+        for (String name : names) {
+            if (!enabled.contains("file/" + name)) throw new AssertionError("Resource pack not active after reload: " + name);
+        }
+    }
+
+    /** The run dir is kept between runs (item cache), so remove screenshots from previous runs. */
+    private void clearOldScreenshots(ClientGameTestContext ctx) {
+        Path dir = ctx.computeOnClient(c -> c.runDirectory.toPath().resolve("screenshots"));
+        if (!Files.isDirectory(dir)) return;
+        try (var stream = Files.list(dir)) {
+            for (Path p : stream.filter(p -> p.toString().endsWith(".png")).toList()) Files.delete(p);
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to clear old screenshots in " + dir, e);
+        }
+    }
+
+    /** Waits until some item data exists (cached backup or finished download). */
+    private void waitForAnyItems(ClientGameTestContext ctx) {
+        waitUntil(ctx, () -> ItemsDataHandler.items != null);
+    }
+
+    /** Waits until the background API download is finished. */
+    private void waitForFetchDone(ClientGameTestContext ctx) {
+        waitUntil(ctx, () -> ItemsDataHandler.items != null && !ItemsDataHandler.isCurrentlyFetchingItemData);
+    }
+
+    private void waitUntil(ClientGameTestContext ctx, java.util.function.BooleanSupplier done) {
+        long start = System.currentTimeMillis();
+        String lastProgress = "";
+        while (!done.getAsBoolean()) {
+            if (System.currentTimeMillis() - start > ITEM_LOAD_TIMEOUT_MS) {
+                throw new AssertionError("Item data did not finish loading within " + ITEM_LOAD_TIMEOUT_MS / 1000 + "s. Last progress: " + lastProgress);
+            }
+            String p = ItemsDataHandler.itemFetchProgress;
+            if (!p.equals(lastProgress)) {
+                log("item load progress: " + p);
+                lastProgress = p;
+            }
+            ctx.waitTicks(20);
+        }
+        int count = ItemsDataHandler.items.size();
+        log(String.format("items ready: %d items after %.1fs", count, (System.currentTimeMillis() - start) / 1000.0));
+        if (count == 0) throw new AssertionError("Item data loaded but is empty");
+    }
+
+    private void expandOverlay(ClientGameTestContext ctx) {
+        // Click the search bar like a user would (bottom-center, see InventoryOverlay#getSearchField).
+        double[] pos = ctx.computeOnClient(c -> {
+            double scale = c.getWindow().getScaleFactor();
+            int w = c.getWindow().getScaledWidth();
+            int h = c.getWindow().getScaledHeight();
+            return new double[]{(w / 2.0) * scale, (h - 11) * scale};
+        });
+        ctx.getInput().setCursorPos(pos[0], pos[1]);
+        ctx.getInput().pressMouse(0);
+        ctx.waitTicks(5);
+        boolean expanded = ctx.computeOnClient(c -> InventoryOverlay.isInteractedWith);
+        if (!expanded) {
+            log("WARN: clicking the search bar did not expand the overlay; forcing it via flag");
+            ctx.runOnClient(c -> InventoryOverlay.isInteractedWith = true);
+            ctx.waitTicks(5);
+        }
+    }
+
+    private void timedOpen(ClientGameTestContext ctx, String label, java.util.function.Consumer<MinecraftClient> action) {
+        double ms = ctx.computeOnClient(c -> {
+            long t = System.nanoTime();
+            action.accept(c);
+            return (System.nanoTime() - t) / 1e6;
+        });
+        log(String.format("%s took %.1f ms on client thread", label, ms));
+    }
+
+    private void measure(ClientGameTestContext ctx, String label) {
+        ctx.waitTicks(10); // settle
+        FrameTimer.reset();
+        long t = System.nanoTime();
+        ctx.waitTicks(SAMPLE_FRAMES);
+        double wallPerTick = (System.nanoTime() - t) / 1e6 / SAMPLE_FRAMES;
+        log(String.format("%-45s %s  (wall/tick %.2fms)", label, FrameTimer.stats(), wallPerTick));
+    }
+
+    private void log(String msg) {
+        report.add(msg);
+        System.out.println("[AVOTEST] " + msg);
+    }
+
+    private void writeReport(ClientGameTestContext ctx) {
+        try {
+            Path out = ctx.computeOnClient(c -> c.runDirectory.toPath()).resolve("avomod-test-report.txt");
+            Files.write(out, report);
+            System.out.println("[AVOTEST] report written to " + out.toAbsolutePath());
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+}
