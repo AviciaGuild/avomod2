@@ -100,3 +100,9 @@ fabricApi {
         clearRunDirectory = false
     }
 }
+
+tasks.named("runClientGameTest") {
+    // The gametest network synchronizer is flaky during long waits (crashed the integrated server after a ~10s
+    // stall). Our tests wait on concrete conditions (waitForScreen etc.), so they don't rely on it.
+    jvmArgs "-Dfabric.client.gametest.disableNetworkSynchronizer=true"
+}

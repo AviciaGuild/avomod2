@@ -1,6 +1,7 @@
 package cf.avicia.avomod2.test;
 
 import cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay;
+import cf.avicia.avomod2.inventoryoverlay.util.ItemStackBuilder;
 import cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -62,8 +63,9 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                     ctx.runOnClient(c -> ItemsDataHandler.isCurrentlyFetchingItemData = true);
                 }
                 String tag = simulated ? " [simulated]" : " [real]";
-                ctx.setScreen(() -> new InventoryScreen(MinecraftClient.getInstance().player));
+                timedOpen(ctx, "LOADING open InventoryScreen" + tag, c -> c.setScreen(new InventoryScreen(c.player)));
                 ctx.waitForScreen(InventoryScreen.class);
+                waitForItemStacksBuilt(ctx);
                 measure(ctx, "LOADING inventory, collapsed" + tag);
                 expandOverlay(ctx);
                 measure(ctx, "LOADING inventory, expanded" + tag);
@@ -75,6 +77,14 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 }
                 ctx.runOnClient(c -> InventoryOverlay.isInteractedWith = false);
                 waitForFetchDone(ctx);
+
+                // Forced refresh (same as the overlay's retry button) to exercise the real download path
+                long refreshStart = System.nanoTime();
+                ctx.runOnClient(c -> ItemsDataHandler.updateItemsFromAPI(m -> {}));
+                waitForFetchDone(ctx);
+                log(String.format("forced refresh took %.1f s, last progress: '%s', items: %d",
+                        (System.nanoTime() - refreshStart) / 1e9, ItemsDataHandler.itemFetchProgress, ItemsDataHandler.items.size()));
+                if (ItemsDataHandler.items.size() < 1000) throw new AssertionError("Suspiciously few items after refresh");
                 measure(ctx, "baseline after load (no screen)");
 
                 // --- Player inventory ---
@@ -86,6 +96,12 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 expandOverlay(ctx);
                 measure(ctx, "inventory, overlay expanded");
                 ctx.takeScreenshot("04-inventory-expanded");
+                // Steady state: re-opening once the item stacks are built must not rebuild anything
+                ctx.setScreen(() -> null);
+                ctx.waitTicks(5);
+                waitForItemStacksBuilt(ctx);
+                timedOpen(ctx, "re-open InventoryScreen", c -> c.setScreen(new InventoryScreen(c.player)));
+                ctx.waitForScreen(InventoryScreen.class);
                 ctx.setScreen(() -> null);
                 ctx.waitTicks(5);
 
@@ -178,6 +194,13 @@ public class AvoModClientGameTest implements FabricClientGameTest {
         } catch (IOException e) {
             throw new RuntimeException("Failed to clear old screenshots in " + dir, e);
         }
+    }
+
+    /** Waits until the background ItemStack build for the current item data has finished. */
+    private void waitForItemStacksBuilt(ClientGameTestContext ctx) {
+        long t = System.nanoTime();
+        ctx.waitFor(c -> ItemStackBuilder.getAllItems(ItemsDataHandler.items) != null && !ItemStackBuilder.isBuilding(), 20 * 60);
+        log(String.format("item stacks ready (waited %.0f ms)", (System.nanoTime() - t) / 1e6));
     }
 
     /** Waits until some item data exists (cached backup or finished download). */

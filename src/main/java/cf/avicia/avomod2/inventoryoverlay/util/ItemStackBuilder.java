@@ -1,5 +1,6 @@
 package cf.avicia.avomod2.inventoryoverlay.util;
 
+import cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay;
 import cf.avicia.avomod2.inventoryoverlay.item.IconValue;
 import cf.avicia.avomod2.inventoryoverlay.item.WynnItem;
 import net.minecraft.component.ComponentChanges;
@@ -14,28 +15,69 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.Identifier;
 import oshi.util.tuples.Pair;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class ItemStackBuilder {
 
-    private static List<Pair<ItemStack, WynnItem>> cachedItems = null;
-    public static boolean shouldReloadItems = false;
+    // Building ItemStacks for every Wynncraft item takes ~300-500ms, so it is done on a background thread as soon as
+    // item data is available (see prebuild) instead of on the render thread when a screen opens.
+    private static volatile List<Pair<ItemStack, WynnItem>> cachedItems = null;
+    private static volatile Map<String, WynnItem> cachedSource = null;
+    private static volatile Map<String, WynnItem> buildingSource = null;
+    private static final ExecutorService BUILDER = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "AvoMod2 item builder");
+        thread.setDaemon(true);
+        return thread;
+    });
 
-    public static List<Pair<ItemStack, WynnItem>> getAllItems(Map<String, WynnItem> items) {
-        if (items == null) {
-            return null;
+    /**
+     * Non-blocking. Returns the most recently built item list (possibly for older data, or null if nothing has been
+     * built yet) and starts a background build for {@code items} if it isn't built yet.
+     */
+    @Nullable
+    public static List<Pair<ItemStack, WynnItem>> getAllItems(@Nullable Map<String, WynnItem> items) {
+        prebuild(items);
+        return cachedItems;
+    }
+
+    /** Starts building item stacks for {@code items} in the background, unless already built or being built. */
+    public static synchronized void prebuild(@Nullable Map<String, WynnItem> items) {
+        if (items == null || items == cachedSource || items == buildingSource) {
+            return;
         }
-        if (cachedItems != null && !shouldReloadItems) {
-            return cachedItems;
-        }
-        List<Pair<ItemStack, WynnItem>> itemStacks = new ArrayList<>();
-        for (Map.Entry<String, WynnItem> wynnItem : items.entrySet()) {
-            itemStacks.add(new Pair<>(ItemStackBuilder.buildItem(wynnItem.getKey(), wynnItem.getValue()), wynnItem.getValue()));
-        }
-        cachedItems = itemStacks;
-        return itemStacks;
+        buildingSource = items;
+        BUILDER.execute(() -> {
+            List<Pair<ItemStack, WynnItem>> itemStacks = new ArrayList<>();
+            try {
+                for (Map.Entry<String, WynnItem> wynnItem : items.entrySet()) {
+                    itemStacks.add(new Pair<>(ItemStackBuilder.buildItem(wynnItem.getKey(), wynnItem.getValue()), wynnItem.getValue()));
+                }
+                // Sort here too, so the first screen opened with this data doesn't have to
+                InventoryOverlay.sortForCurrentSorting(itemStacks);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            synchronized (ItemStackBuilder.class) {
+                // Publish unless newer data was queued meanwhile (that build runs next and will publish instead)
+                if (buildingSource == items || cachedItems == null) {
+                    cachedItems = itemStacks;
+                    cachedSource = items;
+                }
+                if (buildingSource == items) {
+                    buildingSource = null;
+                }
+            }
+        });
+    }
+
+    public static boolean isBuilding() {
+        return buildingSource != null;
     }
 
     public static ItemStack buildItem(String name, WynnItem wynnItem) {
