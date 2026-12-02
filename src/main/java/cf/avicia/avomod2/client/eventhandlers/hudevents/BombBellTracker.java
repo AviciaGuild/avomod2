@@ -72,26 +72,22 @@ public class BombBellTracker {
 
     public static Text onMessage(Text message) {
         if (!ConfigsHandler.getConfigBoolean("bombBellTracker")) return message;
-        if (Utils.getMessageType(message) != MessageType.BOMB_BELL) return message;
-        String unformattedMessage = Utils.getChatMessageWithOnlyMessage(message);
-        String regex = ".+ has thrown an? (?<bombName>.+) Bomb on (?<world>.{2}\\d+)";
-        Pattern pattern = Pattern.compile(regex);
-        Matcher matcher = pattern.matcher(unformattedMessage);
-        if (matcher.find()) {
-            String bombName = matcher.group("bombName");
-            String world = matcher.group("world");
-
-            BombType bombType = BombType.getBombType(bombName);
-            if (bombType == null) return message;
-
-            BombData bombData = new BombData(world, bombType);
-
-            if (!isDuplicateBomb(bombData)) {
-                storedBombs.add(bombData);
-            }
+        BombData bombData = parse(message);
+        if (bombData != null && !isDuplicateBomb(bombData)) {
+            storedBombs.add(bombData);
         }
-
         return message;
+    }
+
+    private static final Pattern BOMB_PATTERN = Pattern.compile(".+ has thrown an? (?<bombName>.+) Bomb on (?<world>.{2}\\d+)");
+
+    /** The bomb announced in a bomb bell chat message, or null if it isn't one (or the bomb type is unknown). */
+    static BombData parse(Text message) {
+        if (Utils.getMessageType(message) != MessageType.BOMB_BELL) return null;
+        Matcher matcher = BOMB_PATTERN.matcher(Utils.getChatMessageWithOnlyMessage(message));
+        if (!matcher.find()) return null;
+        BombType bombType = BombType.getBombType(matcher.group("bombName"));
+        return bombType == null ? null : new BombData(matcher.group("world"), bombType);
     }
 
     public static ActionResult mouseClicked(double mouseX, double mouseY) {
@@ -107,7 +103,7 @@ public class BombBellTracker {
         return ActionResult.SUCCESS;
     }
 
-        private enum BombType {
+        enum BombType {
         COMBAT_XP("Combat Experience"),
         PROFESSION_XP("Profession Experience"),
         PROFESSION_SPEED("Profession Speed"),

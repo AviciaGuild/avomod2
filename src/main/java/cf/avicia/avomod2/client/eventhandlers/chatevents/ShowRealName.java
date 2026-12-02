@@ -7,6 +7,11 @@ import net.minecraft.text.Text;
 public class ShowRealName {
     public static Text onMessage(Text message) {
         if (!ConfigsHandler.getConfigBoolean("revealNicks")) return message;
+        return addRealName(message);
+    }
+
+    /** Appends "(realname)" after every nickname that has a "real name is ..." hover. */
+    static Text addRealName(Text message) {
         return addRealNameToMessage(message, message);
     }
 
