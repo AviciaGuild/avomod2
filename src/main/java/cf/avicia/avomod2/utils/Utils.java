@@ -106,13 +106,21 @@ public class Utils {
     }
 
     public static Text textWithoutTimeStamp(Text text) {
-        // Removes the wynntils timestamp from the message if there is one
-        return Text.literal(text.getString().replaceAll("§8\\[§7.+§8\\]§[rf] *", "")).setStyle(text.getStyle());
+        return Text.literal(removeTimeStamp(text.getString())).setStyle(text.getStyle());
     }
 
     public static Text textWithoutDuplicate(Text text) {
-        // Removes the message stack duplicate from the message if there is one
-        return Text.literal(text.getString().replaceAll(" §7\\(\\d+\\)", "")).setStyle(text.getStyle());
+        return Text.literal(removeDuplicateCounter(text.getString())).setStyle(text.getStyle());
+    }
+
+    /** Removes a legacy-formatted Wynntils timestamp ("§8[§7hh:mm§8]§r ") if there is one. */
+    public static String removeTimeStamp(String s) {
+        return s.replaceAll("§8\\[§7.+?§8\\]§[rf] *", "");
+    }
+
+    /** Removes the " §7(n)" counter that StackDuplicateMessages appends. */
+    public static String removeDuplicateCounter(String s) {
+        return s.replaceAll(" §7\\(\\d+\\)", "");
     }
 
     public static String removePrivateUseChars(String inputStr) {
@@ -150,8 +158,9 @@ public class Utils {
         return result.toString().replaceAll(invisibleCharactersRegex, "").replaceAll("\\s+", " ").trim();
     }
 
+    /** The readable message without Wynncraft's decorations. See {@link WynnChat#clean(Text)}. */
     public static String getChatMessageWithOnlyMessage(Text message) {
-        return Utils.removePrivateUseChars(Utils.getUnformattedString(Utils.textWithoutDuplicate(Utils.textWithoutTimeStamp(message)).getString()));
+        return WynnChat.clean(message);
     }
 
     public static List<String> getAllColors(Text text) {
@@ -165,42 +174,32 @@ public class Utils {
         return colors;
     }
 
+    private static final Pattern LOCAL_PATTERN = Pattern.compile("^[\uE040-\uE059]{2}[\uE060-\uE069]{1,3}? .+", Pattern.DOTALL);
+    private static final Pattern GAME_MESSAGE_PATTERN = Pattern.compile("^[A-Z0-9].*$", Pattern.DOTALL);
+
+    /**
+     * Channel of a chat message. Uses the Wynncraft badge glyph when there is one (see {@link WynnChat}); a
+     * continuation message inherits the channel of the previous badged message. Messages without a badge fall back
+     * to pattern matching on the raw text.
+     */
     public static MessageType getMessageType(Text message) {
         if (message == null) {
             return MessageType.OTHER;
         }
-
-        List<Pair<Pattern, MessageType>> patterns = new ArrayList<>();
-
-        patterns.add(new Pair<>(Pattern.compile("^\\[\\d+/\\d+]? ?25] ?.+: ?+$", Pattern.DOTALL), MessageType.NPC));
-        patterns.add(new Pair<>(Pattern.compile("^[\uE040-\uE059]{2}[\uE060-\uE069]{1,3}? .+", Pattern.DOTALL), MessageType.LOCAL));
-        patterns.add(new Pair<>(Pattern.compile("^(\uDAFF\uDFFC\uE006\uDAFF\uDFFF\uE002\uDAFF\uDFFE).*$", Pattern.DOTALL), MessageType.GUILD));
-        patterns.add(new Pair<>(Pattern.compile("^(\uDAFF\uDFFC\uE005\uDAFF\uDFFF\uE002\uDAFF\uDFFE) .*$", Pattern.DOTALL), MessageType.PARTY));
-        patterns.add(new Pair<>(Pattern.compile("^((\uDAFF\uDFFC\uE007\uDAFF\uDFFF\uE002\uDAFF\uDFFE)|(\uDAFF\uDFFC\uE001\uDB00\uDC06)) .* \uE003 .*: .*$", Pattern.DOTALL), MessageType.PRIVATE));
-        patterns.add(new Pair<>(Pattern.compile("^((\uDAFF\uDFFC\uE015\uDAFF\uDFFF\uE002\uDAFF\uDFFE)|(\uDAFF\uDFFC\uE001\uDB00\uDC06)) .+ shouts: .+$", Pattern.DOTALL), MessageType.SHOUT));
-        patterns.add(new Pair<>(Pattern.compile("^((\uDAFF\uDFFC\uE01E\uDAFF\uDFFF\uE002\uDAFF\uDFFE)|(\uDAFF\uDFFC\uE001\uDB00\uDC06)) .+ has thrown an? .+ Bomb.* on .+$", Pattern.DOTALL), MessageType.BOMB_BELL));
-        patterns.add(new Pair<>(Pattern.compile("^(\uDAFF\uDFFC\uE001\uDB00\uDC06).*$", Pattern.DOTALL), MessageType.AMBIGUOUS));
-        patterns.add(new Pair<>(Pattern.compile("^[A-Z0-9].*$", Pattern.DOTALL), MessageType.GAME_MESSAGE));
-
-        for (Pair<Pattern, MessageType> entry : patterns) {
-            Matcher matcher = entry.getLeft().matcher(textWithoutDuplicate(textWithoutTimeStamp(message)).getString());
-            if (matcher.matches()) {
-                if (entry.getRight() == MessageType.AMBIGUOUS) {
-                    List<String> textColors = getAllColors(message);
-                    if (textColors.contains("#FFFF55")) {
-                        // Party is yellow
-                        return MessageType.PARTY;
-                    }
-                    if (textColors.contains("#55FFFF")) {
-                        // Guild is blue
-                        return MessageType.GUILD;
-                    }
-                    return MessageType.OTHER;
-                }
-                return entry.getRight();
-            }
+        MessageType channel = WynnChat.channelOf(message);
+        if (channel != null && channel != MessageType.AMBIGUOUS) {
+            return channel;
         }
-
+        if (channel == MessageType.AMBIGUOUS) {
+            // Continuation without a known previous channel (e.g. first message after joining): guess from colors.
+            List<String> textColors = getAllColors(message);
+            if (textColors.contains("#FFFF55")) return MessageType.PARTY; // Party is yellow
+            if (textColors.contains("#55FFFF")) return MessageType.GUILD; // Guild is aqua
+            return MessageType.OTHER;
+        }
+        String raw = removeDuplicateCounter(removeTimeStamp(message.getString()));
+        if (LOCAL_PATTERN.matcher(raw).matches()) return MessageType.LOCAL;
+        if (GAME_MESSAGE_PATTERN.matcher(raw).matches()) return MessageType.GAME_MESSAGE;
         return MessageType.OTHER;
     }
 
