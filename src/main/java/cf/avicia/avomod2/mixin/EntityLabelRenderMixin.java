@@ -1,7 +1,6 @@
 package cf.avicia.avomod2.mixin;
 
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
-import cf.avicia.avomod2.client.eventhandlers.hudevents.ReadableMobHealth;
 import cf.avicia.avomod2.client.eventhandlers.hudevents.SeasonRatingLeaderboardHelper;
 import cf.avicia.avomod2.utils.Utils;
 import net.minecraft.client.render.entity.EntityRenderer;
@@ -47,10 +46,6 @@ public class EntityLabelRenderMixin {
     private Text getNewLabel(Text label) {
         if (!ConfigsHandler.getConfigBoolean("disableAll")) {
             String unformattedLabel = Utils.getUnformattedString(label.getString());
-            if (ConfigsHandler.getConfigBoolean("readableHealth") &&
-                    unformattedLabel != null && unformattedLabel.contains("[|||||")) {
-                return ReadableMobHealth.onRenderEntityLabel(label);
-            }
             Pattern leaderboardPattern = Pattern.compile("\\d+ - .+ \\(.+ SR\\)");
             if (leaderboardPattern.matcher(unformattedLabel).find()) {
                 return SeasonRatingLeaderboardHelper.onRenderEntityLabel(label);
