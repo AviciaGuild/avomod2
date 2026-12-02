@@ -30,7 +30,8 @@ public class TerritoryMenuKeybind {
         if (openingTerritoryMenu && System.currentTimeMillis() - lastKeybindPress > 2000) {
             openingTerritoryMenu = false;
         }
-        if (keyBinding.isPressed()) {
+        // wasPressed fires once per key press; isPressed is true every tick while held and sent the command repeatedly.
+        while (keyBinding.wasPressed()) {
             lastKeybindPress = System.currentTimeMillis();
             if (MinecraftClient.getInstance().getNetworkHandler() != null) {
                 MinecraftClient.getInstance().getNetworkHandler().sendChatCommand("gu manage");
