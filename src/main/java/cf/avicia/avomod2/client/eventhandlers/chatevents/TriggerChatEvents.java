@@ -6,10 +6,13 @@ import cf.avicia.avomod2.client.eventhandlers.hudevents.BombBellTracker;
 import cf.avicia.avomod2.client.eventhandlers.hudevents.WarDPS;
 import cf.avicia.avomod2.client.eventhandlers.hudevents.WarTracker;
 import cf.avicia.avomod2.client.eventhandlers.screenevents.AttackedTerritoryDifficulty;
+import cf.avicia.avomod2.utils.WynnChat;
 import net.minecraft.text.Text;
 
 public class TriggerChatEvents {
     public static Text onMessage(Text message) {
+        // Track the channel even when features are off, so continuation messages resolve correctly when re-enabled.
+        WynnChat.onNewMessage(message);
         if (ConfigsHandler.getConfigBoolean("disableAll")) return message;
 
 
