@@ -26,7 +26,6 @@ public class TriggerScreenEvents {
     }
 
     public static void beforeRender(MinecraftClient client, Screen screen, int scaledWidth, int scaledHeight, Screen screen1, DrawContext drawContext, int mouseX, int mouseY) {
-        TradeMarketIcons.beforeRender(client, screen, scaledWidth, scaledHeight, screen1, drawContext, mouseX, mouseY);
         AttackedTerritoryDifficulty.beforeRender(client, screen, scaledWidth, scaledHeight, screen1, drawContext, mouseX, mouseY);
     }
     public static void afterRender(MinecraftClient client, Screen screen, int scaledWidth, int scaledHeight, Screen screen1, DrawContext drawContext, int mouseX, int mouseY) {
