@@ -1,6 +1,7 @@
 package cf.avicia.avomod2.client.eventhandlers.hudevents;
 
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
+import cf.avicia.avomod2.client.eventhandlers.chatevents.AutoSkipDialogue;
 import cf.avicia.avomod2.client.eventhandlers.hudevents.attacktimermenu.AttackTimerMenu;
 import cf.avicia.avomod2.client.renderer.TerritoryOutlineRenderer;
 import net.minecraft.client.MinecraftClient;
@@ -21,6 +22,7 @@ public class TriggerHudEvents {
         AuraHandler.render(drawContext);
         WarDPS.render(drawContext);
         TerritoryOutlineRenderer.renderText(drawContext);
+        AutoSkipDialogue.render(drawContext);
     }
 
     public static ActionResult onBossBarRender(DrawContext drawContext, int x, int y, BossBar bossBar) {
