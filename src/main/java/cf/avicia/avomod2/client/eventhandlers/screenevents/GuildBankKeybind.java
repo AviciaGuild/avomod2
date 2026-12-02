@@ -30,7 +30,8 @@ public class GuildBankKeybind {
         if (openingBank && System.currentTimeMillis() - lastKeybindPress > 2000) {
             openingBank = false;
         }
-        if (keyBinding.isPressed()) {
+        // wasPressed fires once per key press; isPressed is true every tick while held and sent the command repeatedly.
+        while (keyBinding.wasPressed()) {
             lastKeybindPress = System.currentTimeMillis();
             if (MinecraftClient.getInstance().getNetworkHandler() != null) {
                 MinecraftClient.getInstance().getNetworkHandler().sendChatCommand("gu manage");
