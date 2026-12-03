@@ -33,8 +33,6 @@ public class TriggerScreenEvents {
         TerritoryMenuKeybind.afterRender(client, screen, screen1);
         UnlockedEmotesDetector.afterRender(client, screen, screen1);
         ProfessionHighlighter.render(screen1, client, drawContext, scaledWidth, scaledHeight);
-        if (screen instanceof HandledScreen<?>) {
-            InventoryRenderer.render(screen1, client, drawContext, scaledWidth, scaledHeight);
-        }
+        // InventoryRenderer.render is called from InventoryOverlayRenderMixin so it is drawn under tooltips
     }
 }

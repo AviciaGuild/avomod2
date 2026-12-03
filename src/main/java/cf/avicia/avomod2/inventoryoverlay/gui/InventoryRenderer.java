@@ -39,6 +39,11 @@ public class InventoryRenderer {
 
     private static final Set<Integer> highlightedSlots = new HashSet<>();
 
+    /** Slot ids the current search highlights (for tests). */
+    public static Set<Integer> highlightedSlotIds() {
+        return Set.copyOf(highlightedSlots);
+    }
+
     public static void render(Screen screen1, MinecraftClient client, DrawContext drawContext, int scaledWidth, int scaledHeight) {
         if (ConfigsHandler.getConfigBoolean("disableAll") || !ConfigsHandler.getConfigBoolean("itemOverlay")) return;
         if (client.player == null) {

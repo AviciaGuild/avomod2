@@ -171,6 +171,44 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 ctx.waitTicks(5);
                 measure(ctx, "chest of real Warps, lore search + highlight, 'walk speed>80%'");
                 ctx.takeScreenshot("08-roll-search");
+
+                // Hover a slot the search dims: its tooltip must be drawn over the dimming and the item panel, not under.
+                ctx.runOnClient(c -> cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.currentSearchText = "no item has this");
+                ctx.waitTicks(5);
+                double[] hover = ctx.computeOnClient(c -> {
+                    var screen = (net.minecraft.client.gui.screen.ingame.HandledScreen<?>) c.currentScreen;
+                    var slot = c.player.currentScreenHandler.getSlot(10);
+                    double scale = c.getWindow().getScaleFactor();
+                    return new double[]{(screen.x + slot.x + 8) * scale, (screen.y + slot.y + 8) * scale};
+                });
+                ctx.getInput().setCursorPos(hover[0], hover[1]);
+                ctx.waitTicks(3);
+                ctx.takeScreenshot("08b-tooltip-over-dimmed-slots");
+
+                // The player inventory draws through RecipeBookScreen.render, not HandledScreen.render: the highlight
+                // must work there too (it silently didn't, 2026-12-05).
+                ctx.setScreen(() -> null);
+                sp.getServer().runOnServer(server -> {
+                    try (var in = AvoModClientGameTest.class.getResourceAsStream("/warp-stack.json")) {
+                        var json = com.google.gson.JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+                        ItemStack warp = ItemStack.CODEC.parse(server.getRegistryManager().getOps(com.mojang.serialization.JsonOps.INSTANCE), json).getOrThrow();
+                        server.getPlayerManager().getPlayerList().getFirst().getInventory().setStack(0, warp);
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+                ctx.waitTicks(10);
+                // Set before opening, so the search field is created with this text.
+                ctx.runOnClient(c -> cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.currentSearchText = "walk speed>80%");
+                ctx.setScreen(() -> new InventoryScreen(net.minecraft.client.MinecraftClient.getInstance().player));
+                ctx.waitForScreen(InventoryScreen.class);
+                ctx.getInput().setCursorPos(0, 0); // move the mouse off the slots so no tooltip covers them
+                ctx.waitTicks(5);
+                ctx.takeScreenshot("08c-roll-search-player-inventory");
+                // Hotbar slot 0 is slot 36 of the player's screen handler.
+                java.util.Set<Integer> highlighted = ctx.computeOnClient(c -> cf.avicia.avomod2.inventoryoverlay.gui.InventoryRenderer.highlightedSlotIds());
+                log("player inventory highlighted slots: " + highlighted);
+                if (!highlighted.contains(36)) throw new AssertionError("search highlight missing in the player inventory: " + highlighted);
                 ctx.runOnClient(c -> {
                     cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.searchLore = false;
                     cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.highlightSearchedString = false;
