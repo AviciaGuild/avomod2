@@ -1,5 +1,8 @@
 package cf.avicia.avomod2.customitemtextures;
 
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -54,12 +57,20 @@ public class CustomItemTextures {
         return !hasCustomTextureApplied(itemStack) && (itemModel != null && (itemModel.getPath().equals("diamond_axe") || itemModel.getPath().equals("potion")) || itemStack.isOf(Registries.ITEM.get(Identifier.of("minecraft:splash_potion"))));
     }
 
+    /**
+     * Stacks already examined. This runs for every item drawn on every frame, and the check builds the full tooltip,
+     * so each stack is only examined once. Many Wynncraft items (e.g. weapons) are potions that never get a custom
+     * texture; without this they were re-examined every frame (~2 ms per item, a full chest ~100 ms per frame).
+     * ItemStack has identity equality, and weak keys let examined stacks be garbage collected.
+     */
+    private static final Set<ItemStack> examined = Collections.newSetFromMap(new WeakHashMap<>());
+
     public static void applyCustomTexture(ItemStack itemStack) {
         if (!ConfigsHandler.getConfigBoolean("customTexturesCraftedConsumables")) return;
         ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player != null) {
+            if (itemStack.isEmpty() || !isEligible(itemStack) || !examined.add(itemStack)) return;
             String itemName = itemStack.getName().getString();
-            if (itemName.equals("Air") || !isEligible(itemStack)) return;
             List<Text> loreLines = itemStack.getTooltip(Item.TooltipContext.DEFAULT, player, TooltipType.ADVANCED);
             for (CustomItem customItem : CustomItemData.customItems) {
                 if (isOfType(itemStack, loreLines, customItem.type())) {

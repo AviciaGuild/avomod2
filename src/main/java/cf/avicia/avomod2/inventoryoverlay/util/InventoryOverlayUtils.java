@@ -1,5 +1,8 @@
 package cf.avicia.avomod2.inventoryoverlay.util;
 
+import java.util.WeakHashMap;
+import java.util.Collections;
+import java.util.Optional;
 
 import cf.avicia.avomod2.inventoryoverlay.item.WynnItem;
 import net.minecraft.client.MinecraftClient;
@@ -150,13 +153,34 @@ public class InventoryOverlayUtils {
     }
 
     public static boolean itemMatches(ItemStack itemStack, String query, boolean searchLore) {
+        return itemMatches(itemStack, query, searchLore, false);
+    }
+
+    // Tooltips are expensive to build (the overlay has ~6,800 items, ~100 ms to build all of them) and were rebuilt for
+    // every item on every keystroke with lore search on. A stack's tooltip doesn't change, so keep it per stack.
+    // ItemStack has identity equality; weak keys let stacks that are no longer shown be garbage collected.
+    private static final Map<ItemStack, List<Text>> TOOLTIPS = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ItemStack, String> LORE_TEXT = Collections.synchronizedMap(new WeakHashMap<>());
+
+    private static List<Text> tooltipOf(ItemStack stack) {
+        return TOOLTIPS.computeIfAbsent(stack, s -> s.getTooltip(Item.TooltipContext.DEFAULT, MinecraftClient.getInstance().player, TooltipType.ADVANCED));
+    }
+
+    private static String loreTextOf(ItemStack stack, List<Text> tooltip) {
+        return LORE_TEXT.computeIfAbsent(stack, s -> String.join("\n", tooltip.stream().map(Text::getString).toList()).toLowerCase());
+    }
+
+    /**
+     * @param rollSearch when true (lore search on and search bar double-clicked), terms like "walk speed>80%" check the stat's roll
+     *                   meter (see {@link RollSearch}); otherwise such terms just match the stat name as text.
+     */
+    public static boolean itemMatches(ItemStack itemStack, String query, boolean searchLore, boolean rollSearch) {
         String itemName = itemStack.getName().getString();
         if (itemName.equals("Air")) return false;
         if (query.isBlank()) return true; // Same result as the loop below (every name contains ""), without the cost
         // Building the full tooltip is expensive (called for every item on every overlay rebuild), so only do it when needed
-        String lore = searchLore
-                ? String.join("\n", itemStack.getTooltip(Item.TooltipContext.DEFAULT, MinecraftClient.getInstance().player, TooltipType.ADVANCED).stream().map(Text::getString).toList())
-                : "";
+        List<Text> tooltip = searchLore ? tooltipOf(itemStack) : List.of();
+        String lore = searchLore ? loreTextOf(itemStack, tooltip) : "";
         // Split the query by OR (|) and AND (,) operators
         String[] orConditions = query.split("\\|");
         for (String orCondition : orConditions) {
@@ -167,10 +191,18 @@ public class InventoryOverlayUtils {
 
             // Check all AND conditions in the current OR group
             for (String andCondition : andConditions) {
-                String condition = andCondition.trim().toLowerCase();
+                Optional<RollSearch.Condition> roll = RollSearch.parse(andCondition);
+                if (roll.isPresent() && rollSearch) {
+                    if (!RollSearch.matches(tooltip, roll.get())) {
+                        andMatched = false;
+                        break;
+                    }
+                    continue;
+                }
+                String condition = roll.map(RollSearch.Condition::stat).orElse(andCondition.trim().toLowerCase());
 
                 // If the condition is not found in either the item name or lore, this AND group is not matched
-                if (!(itemName.toLowerCase().contains(condition) || (searchLore && lore.toLowerCase().contains(condition)))) {
+                if (!(itemName.toLowerCase().contains(condition) || (searchLore && lore.contains(condition)))) {
                     andMatched = false;
                     break;  // No need to check further, the AND group failed
                 }

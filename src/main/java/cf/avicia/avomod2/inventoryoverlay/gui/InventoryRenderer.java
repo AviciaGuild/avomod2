@@ -12,7 +12,11 @@ import net.minecraft.screen.slot.Slot;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.collection.DefaultedList;
 
+import net.minecraft.item.ItemStack;
+import net.minecraft.screen.ScreenHandler;
 import java.awt.*;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -77,17 +81,32 @@ public class InventoryRenderer {
         }
     }
 
-    public static void updateHighlightedSlots() {
-        if (MinecraftClient.getInstance().player != null) {
-            DefaultedList<Slot> containerSlots = MinecraftClient.getInstance().player.currentScreenHandler.slots;
-            highlightedSlots.clear();
-            if (InventoryOverlay.currentSearchText.isEmpty()) return;
-            for (Slot slot : containerSlots) {
-                if (InventoryOverlayUtils.itemMatches(slot.getStack(), InventoryOverlay.currentSearchText, InventoryOverlay.searchLore)) {
-                    highlightedSlots.add(slot.id);
-                }
-            }
-        }
+    // Which stack each slot had when it was last checked. Matching can build the item's full tooltip (lore search,
+    // roll search), which is far too slow to redo for every slot on every frame, so a slot is only re-checked when
+    // its stack is replaced or the search changes.
+    private static final Map<Integer, ItemStack> checkedStacks = new HashMap<>();
+    private static String checkedSearchKey = "";
 
+    public static void updateHighlightedSlots() {
+        if (MinecraftClient.getInstance().player == null) return;
+        ScreenHandler handler = MinecraftClient.getInstance().player.currentScreenHandler;
+        String searchKey = InventoryOverlay.currentSearchText + '\u0000' + InventoryOverlay.searchLore + '\u0000'
+                + InventoryOverlay.highlightSearchedString + '\u0000' + System.identityHashCode(handler);
+        if (!searchKey.equals(checkedSearchKey)) {
+            checkedSearchKey = searchKey;
+            checkedStacks.clear();
+            highlightedSlots.clear();
+        }
+        if (InventoryOverlay.currentSearchText.isEmpty()) return;
+        for (Slot slot : handler.slots) {
+            ItemStack stack = slot.getStack();
+            if (checkedStacks.get(slot.id) == stack) continue; // same stack object as last check: result unchanged
+            checkedStacks.put(slot.id, stack);
+            boolean matches = InventoryOverlayUtils.itemMatches(stack, InventoryOverlay.currentSearchText, InventoryOverlay.searchLore,
+                    // Roll terms like "walk speed>80%" only apply with lore search on and the search bar double-clicked
+                    InventoryOverlay.searchLore && InventoryOverlay.highlightSearchedString);
+            if (matches) highlightedSlots.add(slot.id);
+            else highlightedSlots.remove(slot.id);
+        }
     }
 }
