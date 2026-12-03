@@ -123,10 +123,7 @@ public class WarTracker {
     }
 
     public static Text onMessage(Text msg) {
-        String message = Utils.getUnformattedString(msg.getString());
-        if (message == null) return msg;
-
-        if (message.startsWith("[WAR] The war battle will start in 25 seconds.")) {
+        if (WarMessages.isWarCountdown(msg)) {
             timeOf25SecondMessage = System.currentTimeMillis();
             members = new HashSet<>();
         }
