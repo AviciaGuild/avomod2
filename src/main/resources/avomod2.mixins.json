@@ -13,9 +13,11 @@
     "ChatRenderMixin",
     "EntityLabelRenderMixin",
     "InventoryMouseClickedMixin",
+    "InventoryOverlayRenderMixin",
     "ItemRenderMixin",
     "KeyBindingLabelMixin",
     "OnMouseScrollMixin",
+    "RecipeBookScreenOverlayRenderMixin",
     "TimeStampsMixin"
   ],
   "injectors": {
