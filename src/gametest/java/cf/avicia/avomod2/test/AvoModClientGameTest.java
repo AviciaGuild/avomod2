@@ -141,6 +141,62 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 ctx.waitTicks(5);
                 measure(ctx, "chest, overlay expanded, search 'sword'");
                 ctx.takeScreenshot("07-chest-search");
+
+                // Refill the chest with a real Wynncraft item (a Warp captured with Fieldnotes): ~30 tooltip lines full of
+                // custom-font glyphs, which is what makes per-frame tooltip work expensive in real containers.
+                sp.getServer().runOnServer(server -> {
+                    try (var in = AvoModClientGameTest.class.getResourceAsStream("/warp-stack.json")) {
+                        var json = com.google.gson.JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+                        ItemStack warp = ItemStack.CODEC.parse(server.getRegistryManager().getOps(com.mojang.serialization.JsonOps.INSTANCE), json).getOrThrow();
+                        ServerPlayerEntity player = server.getPlayerManager().getPlayerList().getFirst();
+                        var handler = player.currentScreenHandler;
+                        for (int i = 0; i < 54; i++) handler.getSlot(i).setStack(warp.copy());
+                        handler.sendContentUpdates();
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+                ctx.waitTicks(10);
+                ctx.runOnClient(c -> log("chest slot 0 now: " + c.player.currentScreenHandler.getSlot(0).getStack().getName().getString()));
+                ctx.runOnClient(c -> cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.currentSearchText = "");
+                ctx.waitTicks(5);
+                measure(ctx, "chest of real Warps, no search");
+
+                // Roll search mode: lore search on + search bar double-clicked (highlights matching container slots).
+                ctx.runOnClient(c -> {
+                    cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.searchLore = true;
+                    cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.highlightSearchedString = true;
+                    cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.currentSearchText = "walk speed>80%";
+                });
+                ctx.waitTicks(5);
+                measure(ctx, "chest of real Warps, lore search + highlight, 'walk speed>80%'");
+                ctx.takeScreenshot("08-roll-search");
+                ctx.runOnClient(c -> {
+                    cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.searchLore = false;
+                    cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.highlightSearchedString = false;
+                });
+
+                // Typing with lore search on: every keystroke re-filters the whole item overlay.
+                ctx.runOnClient(c -> cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.searchLore = true);
+                for (int i = 0; i < 12; i++) ctx.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE);
+                ctx.waitTicks(5);
+                long typingStart = System.nanoTime();
+                for (char ch : "walk speed".toCharArray()) ctx.getInput().typeChars(String.valueOf(ch));
+                ctx.waitTicks(1);
+                log(String.format("typed 'walk speed' with lore search on: %.1f ms wall for 10 keystrokes", (System.nanoTime() - typingStart) / 1e6));
+                // The work done per keystroke: matching every overlay item against the search with lore search on.
+                ctx.runOnClient(c -> {
+                    var all = cf.avicia.avomod2.inventoryoverlay.util.ItemStackBuilder.getAllItems(cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler.items);
+                    if (all == null) { log("overlay items not built"); return; }
+                    for (int round = 1; round <= 3; round++) {
+                        long t = System.nanoTime();
+                        int hits = 0;
+                        for (var pair : all) if (cf.avicia.avomod2.inventoryoverlay.util.InventoryOverlayUtils.itemMatches(pair.getA(), "walk speed", true)) hits++;
+                        log(String.format("re-filter %d overlay items with lore search (round %d): %.1f ms, %d matches", all.size(), round, (System.nanoTime() - t) / 1e6, hits));
+                    }
+                });
+                measure(ctx, "chest of real Warps, lore search, overlay filtered by 'walk speed'");
+                ctx.runOnClient(c -> cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.searchLore = false);
                 ctx.setScreen(() -> null);
             }
         } finally {

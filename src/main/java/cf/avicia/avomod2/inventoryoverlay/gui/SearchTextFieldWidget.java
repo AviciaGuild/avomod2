@@ -42,8 +42,23 @@ public class SearchTextFieldWidget extends TextFieldWidget {
         }
     }
 
+    // Example searches shown in the empty, unfocused search bar. They match the current mode so they never suggest
+    // something that wouldn't work right now, and change slowly so they don't draw attention.
+    private static final String[] NAME_EXAMPLES = {"warp|spring", "cosmic"};
+    private static final String[] LORE_EXAMPLES = {"walk speed", "walk speed|mana steal"};
+    private static final String[] ROLL_EXAMPLES = {"walk speed>80%", "walk speed=max", "raw health regen=max", "walk speed>200,exploding>50%"};
+    private static final long EXAMPLE_INTERVAL_MS = 8000;
+
+    private void updatePlaceholder() {
+        String[] examples = !InventoryOverlay.searchLore ? NAME_EXAMPLES
+                : InventoryOverlay.highlightSearchedString ? ROLL_EXAMPLES : LORE_EXAMPLES;
+        String example = examples[(int) ((System.currentTimeMillis() / EXAMPLE_INTERVAL_MS) % examples.length)];
+        setPlaceholder(Text.literal("e.g. " + example).setStyle(PLACEHOLDER_STYLE));
+    }
+
     @Override
     public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+        updatePlaceholder();
         super.renderWidget(context, mouseX, mouseY, delta);
         String evaluatedExpression = evaluateExpression();
         if (evaluatedExpression != null) {
