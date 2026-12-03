@@ -170,6 +170,11 @@ public class InventoryOverlayUtils {
         return LORE_TEXT.computeIfAbsent(stack, s -> String.join("\n", tooltip.stream().map(Text::getString).toList()).toLowerCase());
     }
 
+    /** The stack's whole tooltip as lowercase text, one line per tooltip line. Cached per stack, so cheap to call every frame. */
+    public static String loreText(ItemStack stack) {
+        return loreTextOf(stack, tooltipOf(stack));
+    }
+
     /**
      * @param rollSearch when true (lore search on and search bar double-clicked), terms like "walk speed>80%" check the stat's roll
      *                   meter (see {@link RollSearch}); otherwise such terms just match the stat name as text.
