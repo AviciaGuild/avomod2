@@ -2,93 +2,121 @@ package cf.avicia.avomod2.client.eventhandlers.hudevents;
 
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.inventoryoverlay.gui.RegularButtonWidget;
+import cf.avicia.avomod2.inventoryoverlay.util.InventoryOverlayUtils;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.item.Item;
-import net.minecraft.item.tooltip.TooltipType;
+import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.text.Text;
-import net.minecraft.util.collection.DefaultedList;
 
-import java.awt.*;
-import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * A button next to container titles that cycles through the crafting professions and highlights the ingredients usable
+ * for the selected one. Left click goes forward, right click back.
+ */
 public class ProfessionHighlighter {
+    /** @param craftedTypes what materials for this profession say they craft (lowercase) */
+    private record Profession(String label, String name, List<String> craftedTypes) {}
+
+    // Labels are the circled letters Wynncraft's resource pack draws as profession icons.
+    // Tooltips (December 2026), each name preceded by an icon glyph, lists possibly wrapped over several lines:
+    // - ingredients: "Can be used in recipes for" + the profession names, e.g. "Alchemism  Jeweling"
+    // - materials: "Can be used to purchase blocks in Housing, or to craft" + item types, e.g. "Spears, Daggers, Boots"
+    private static final List<Profession> PROFESSIONS = List.of(
+            new Profession("-", null, List.of()),
+            new Profession("Ⓐ", "Cooking", List.of("food")),
+            new Profession("Ⓓ", "Jeweling", List.of("rings", "bracelets", "necklaces")),
+            new Profession("Ⓔ", "Scribing", List.of("scrolls")),
+            new Profession("Ⓕ", "Tailoring", List.of("boots", "leggings")),
+            new Profession("Ⓖ", "Weaponsmithing", List.of("spears", "daggers")),
+            new Profession("Ⓗ", "Armouring", List.of("helmets", "chestplates")),
+            new Profession("Ⓘ", "Woodworking", List.of("bows", "wands", "reliks")),
+            new Profession("Ⓛ", "Alchemism", List.of("potions")));
+    private static final int HIGHLIGHT_COLOR = 0x640000FF;
+
     private static ButtonWidget buttonWidget;
-    private static final List<String> profOptions = List.of("-", "Ⓐ", "Ⓓ", "Ⓔ", "Ⓕ", "Ⓖ", "Ⓗ", "Ⓘ", "Ⓛ");
     private static int selectedProfIndex = 0;
-    private static final ArrayList<Point> highlightedSlots = new ArrayList<>();
 
     public static void addProfessionButton(Screen screen, int scaledWidth, int scaledHeight) {
         if (ConfigsHandler.getConfigBoolean("disableAll") || !ConfigsHandler.getConfigBoolean("profHighlighter")) return;
-        init(screen, scaledWidth, scaledHeight);
+        init(scaledWidth, scaledHeight);
         Screens.getButtons(screen).add(buttonWidget);
         ScreenMouseEvents.afterMouseClick(screen).register((screen1, click, doubled) -> {
             if (buttonWidget != null) {
                 buttonWidget.setFocused(false);
                 if (buttonWidget.isMouseOver(click.x(), click.y()) && click.button() == 1) {
-                    selectedProfIndex = (selectedProfIndex + profOptions.size() - 1) % profOptions.size();
-                    if (selectedProfIndex < profOptions.size()) {
-                        buttonWidget.setMessage(Text.of(profOptions.get(selectedProfIndex)));
-                        ClickableWidget.playClickSound(MinecraftClient.getInstance().getSoundManager());
-                    }
+                    select(selectedProfIndex + PROFESSIONS.size() - 1);
+                    ClickableWidget.playClickSound(MinecraftClient.getInstance().getSoundManager());
                 }
             }
             return true;
         });
     }
 
-    public static void render(Screen screen1, MinecraftClient client, DrawContext drawContext, int scaledWidth, int scaledHeight) {
-        if (!(screen1 instanceof GenericContainerScreen) || ConfigsHandler.getConfigBoolean("disableAll") || !ConfigsHandler.getConfigBoolean("profHighlighter")) {
-            return;
-        }
-        updateHighlightedSlots();
-        final int slots = client.player != null ? client.player.currentScreenHandler.slots.size() : 0;
-        final int rows = slots / 9;
-        final int rowHeight = 18;
-        drawContext.getMatrices().pushMatrix();
-//        drawContext.getMatrices().translate(0.0, 0.0, 200F);
-        final double rowHeightAdjustment = Math.floor(((rows - 3) * -0.5) * rowHeight);
-        for (Point p : highlightedSlots) {
-            int x = (scaledWidth / 2) + p.x - 88;
-            int y = (int) ((scaledHeight / 2) + p.y - rowHeightAdjustment - (rows - 1) * rowHeight - 12);
-            drawContext.fill(x, y, x + 17, y + 17, new Color(0, 0, 255, 100).getRGB());
-        }
-        drawContext.getMatrices().popMatrix();
+    private static void select(int index) {
+        selectedProfIndex = index % PROFESSIONS.size();
+        Profession profession = PROFESSIONS.get(selectedProfIndex);
+        buttonWidget.setMessage(Text.of(profession.label()));
+        buttonWidget.setTooltip(Tooltip.of(Text.of(profession.name() == null ? "Highlight ingredients for a profession" : profession.name())));
     }
 
-    private static void init(Screen screen, int scaledWidth, int scaledHeight) {
+    /** Called from HandledScreen.render (see InventoryOverlayRenderMixin) so the highlights stay under tooltips. */
+    public static void render(Screen screen, MinecraftClient client, DrawContext drawContext) {
+        if (!(screen instanceof GenericContainerScreen containerScreen) || client.player == null || selectedProfIndex == 0
+                || ConfigsHandler.getConfigBoolean("disableAll") || !ConfigsHandler.getConfigBoolean("profHighlighter")) {
+            return;
+        }
+        Profession profession = PROFESSIONS.get(selectedProfIndex);
+        for (Slot slot : client.player.currentScreenHandler.slots) {
+            ItemStack stack = slot.getStack();
+            if (stack.isEmpty() || !isUsedBy(InventoryOverlayUtils.loreText(stack), profession)) continue;
+            int x = containerScreen.x + slot.x;
+            int y = containerScreen.y + slot.y;
+            drawContext.fill(x, y, x + 16, y + 16, HIGHLIGHT_COLOR);
+        }
+    }
+
+    /** @param lore the item's tooltip as lowercase text, one tooltip line per text line */
+    static boolean isUsedBy(String lore, Profession profession) {
+        String professions = listAfter(lore, "can be used in recipes for");
+        if (professions.contains(profession.name().toLowerCase())) return true;
+        String craftedTypes = listAfter(lore, "or to craft");
+        return profession.craftedTypes().stream().anyMatch(craftedTypes::contains);
+    }
+
+    static boolean isUsedBy(String lore, String professionName) {
+        return PROFESSIONS.stream().filter(p -> professionName.equals(p.name())).findFirst()
+                .map(p -> isUsedBy(lore, p)).orElseThrow();
+    }
+
+    /** The text after {@code marker} up to the first following line without any letters (the list's end), or "". */
+    private static String listAfter(String lore, String marker) {
+        int start = lore.indexOf(marker);
+        if (start < 0) return "";
+        StringBuilder list = new StringBuilder();
+        String[] lines = lore.substring(start + marker.length()).split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0 && lines[i].chars().noneMatch(c -> c >= 'a' && c <= 'z')) break;
+            list.append(lines[i]).append('\n');
+        }
+        return list.toString();
+    }
+
+    private static void init(int scaledWidth, int scaledHeight) {
         final int slots = MinecraftClient.getInstance().player != null ? MinecraftClient.getInstance().player.currentScreenHandler.slots.size() : 0;
         final int rows = slots / 9;
         final int rowHeight = 18;
         final double rowHeightAdjustment = Math.floor(((rows - 3) * -0.5) * rowHeight);
         int topLeftY = (int) ((scaledHeight / 2) - rowHeightAdjustment - (rows - 1) * rowHeight - 12);
-        buttonWidget = new RegularButtonWidget((scaledWidth / 2) + 90, topLeftY, 20, 20, Text.of(profOptions.get(selectedProfIndex)), button -> {
-            selectedProfIndex = (selectedProfIndex + 1) % profOptions.size();
-            buttonWidget.setMessage(Text.of(profOptions.get(selectedProfIndex)));
-            updateHighlightedSlots();
-        });
-    }
-    public static void updateHighlightedSlots() {
-        if (MinecraftClient.getInstance().player != null) {
-            DefaultedList<Slot> containerSlots = MinecraftClient.getInstance().player.currentScreenHandler.slots;
-            highlightedSlots.clear();
-            if (selectedProfIndex == 0) return;
-            for (Slot slot : containerSlots) {
-                if (slot.getStack().getName().getString().equals("Air")) continue;
-                List<Text> territoryLore = slot.getStack().getTooltip(Item.TooltipContext.DEFAULT, MinecraftClient.getInstance().player, TooltipType.ADVANCED);
-                boolean loreContainsProf = territoryLore.stream().anyMatch(e -> e.getString().contains(profOptions.get(selectedProfIndex))) && territoryLore.stream().anyMatch(e -> e.getString().contains("Lv. Min:"));
-                if (loreContainsProf) {
-                    highlightedSlots.add(new Point(slot.x, slot.y));
-                }
-            }
-        }
+        buttonWidget = new RegularButtonWidget((scaledWidth / 2) + 90, topLeftY, 20, 20, Text.empty(), button -> select(selectedProfIndex + 1));
+        select(selectedProfIndex);
     }
 }

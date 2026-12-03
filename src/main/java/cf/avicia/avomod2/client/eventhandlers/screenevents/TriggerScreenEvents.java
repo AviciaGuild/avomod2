@@ -32,7 +32,6 @@ public class TriggerScreenEvents {
         GuildBankKeybind.afterRender(client, screen, screen1);
         TerritoryMenuKeybind.afterRender(client, screen, screen1);
         UnlockedEmotesDetector.afterRender(client, screen, screen1);
-        ProfessionHighlighter.render(screen1, client, drawContext, scaledWidth, scaledHeight);
-        // InventoryRenderer.render is called from InventoryOverlayRenderMixin so it is drawn under tooltips
+        // InventoryRenderer and ProfessionHighlighter draw from InventoryOverlayRenderMixin so they stay under tooltips
     }
 }
