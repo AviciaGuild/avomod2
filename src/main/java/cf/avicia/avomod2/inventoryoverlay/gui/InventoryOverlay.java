@@ -57,7 +57,14 @@ public class InventoryOverlay {
     private final int overlayHeight;
     private final List<ClickableWidget> preExistingButtons;
     private final List<Pair<String, String>> sortings;
-    private static final ItemFilterGuiScreen itemFilterGuiScreen = new ItemFilterGuiScreen();
+    // Created on first use, not when this class loads: a Screen captures the game's font when it is constructed, and
+    // this class can load before the font exists (the filter screen then crashed on its first draw).
+    private static ItemFilterGuiScreen itemFilterGuiScreen;
+
+    private static ItemFilterGuiScreen filterScreen() {
+        if (itemFilterGuiScreen == null) itemFilterGuiScreen = new ItemFilterGuiScreen();
+        return itemFilterGuiScreen;
+    }
 
 
     InventoryOverlay(@Nullable List<Pair<ItemStack, WynnItem>> items, Screen screen, int scaledWidth, int scaledHeight, Consumer<String> onSearchFieldChange) {
@@ -203,9 +210,9 @@ public class InventoryOverlay {
         if (items == null) {
             return filteredItems;
         }
-        filteredItems = items.stream().filter(itemStack -> itemStack.getB().requirements.level >= itemFilterGuiScreen.levelMin && itemStack.getB().requirements.level <= itemFilterGuiScreen.levelMax).toList();
+        filteredItems = items.stream().filter(itemStack -> itemStack.getB().requirements.level >= filterScreen().levelMin && itemStack.getB().requirements.level <= filterScreen().levelMax).toList();
         filteredItems = filteredItems.stream().filter(itemStack -> InventoryOverlayUtils.itemMatches(itemStack.getA(), InventoryOverlay.currentSearchText, InventoryOverlay.searchLore)).toList();
-        for (Filter filter : itemFilterGuiScreen.getItemFilters()) {
+        for (Filter filter : filterScreen().getItemFilters()) {
             if (filter.value.isEmpty()) {
                 continue;
             }
@@ -382,11 +389,11 @@ public class InventoryOverlay {
             previousSorting();
         }));
         filterButtons.add(new RegularButtonWidget(startX + overlayWidth / 4, y, overlayWidth / 2, 20, Text.of("Clear Filters"), Text.of("Clear Filters"), button -> {
-            itemFilterGuiScreen.clearFilters();
+            filterScreen().clearFilters();
             hasChanged = true;
         }));
         filterButtons.add(new RegularButtonWidget(scaledWidth - overlayWidth / 4, y, overlayWidth / 4, 20, Text.of("Filters"), Text.of("Open Filter Menu"), button -> {
-            itemFilterGuiScreen.open(screen);
+            filterScreen().open(screen);
         }));
         return filterButtons;
     }
