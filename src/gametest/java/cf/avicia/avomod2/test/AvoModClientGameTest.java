@@ -237,6 +237,24 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 ctx.runOnClient(c -> cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.searchLore = false);
                 ctx.setScreen(() -> null);
 
+                // Item info panel (left-click an overlay item): one screenshot per kind of item.
+                ctx.runOnClient(c -> cf.avicia.avomod2.inventoryoverlay.util.LootPools.refreshIfStale());
+                ctx.waitFor(c -> cf.avicia.avomod2.inventoryoverlay.util.LootPools.loaded(), 400);
+                String[] infoItems = {"Olympic", "Nodguj Warrior Chestplate", "Doom Stone", "Retinal Membrane", "Copper Ingot", "Dernic Ingot"};
+                ctx.runOnClient(c -> cf.avicia.avomod2.inventoryoverlay.util.GatheringNodes.refreshIfStale());
+                ctx.waitFor(c -> cf.avicia.avomod2.inventoryoverlay.util.GatheringNodes.loaded(), 600);
+                for (int i = 0; i < infoItems.length; i++) {
+                    String name = infoItems[i];
+                    ctx.setScreen(() -> {
+                        var wynnItem = cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler.items.get(name);
+                        return new cf.avicia.avomod2.inventoryoverlay.gui.ObtainingInfoScreen(null, wynnItem,
+                                ItemStackBuilder.buildItem(name, wynnItem));
+                    });
+                    ctx.waitTicks(3);
+                    ctx.takeScreenshot("12-item-info-" + i + "-" + name.replace(' ', '-'));
+                }
+                ctx.setScreen(() -> null);
+
                 // The item beacon must survive the HUD (the attack menu clears the war compass every frame).
                 ctx.runOnClient(c -> {
                     // 30 blocks straight ahead, so the screenshot shows it.
