@@ -70,8 +70,10 @@ public class AvoMod2Client implements ClientModInitializer {
         OnMouseScrollCallback.EVENT.register(InventoryRenderer::onMouseScroll);
         RenderItemCallback.EVENT.register(CustomItemTextures::applyCustomTexture);
 
+        // Beacon beams go through the render command queue, which is drawn together with the entities: submitting
+        // them AFTER_ENTITIES is too late (they were never drawn).
+        WorldRenderEvents.BEFORE_ENTITIES.register(BeaconManager::onWorldRender);
         WorldRenderEvents.AFTER_ENTITIES.register(context -> {
-            BeaconManager.onWorldRender(context);
             WarTracker.afterEntityRender();
             TerritoryOutlineRenderer.renderOutline(context);
         });
@@ -79,6 +81,7 @@ public class AvoMod2Client implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register(TriggerScreenEvents::afterInit);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             TerritoryData.onTick();
+            BeaconManager.onTick();
             GuildBankKeybind.onTick();
             GhostsKeybind.onTick();
             TerritoryMenuKeybind.onTick();
