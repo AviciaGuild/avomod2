@@ -15,6 +15,7 @@ import cf.avicia.avomod2.client.eventhandlers.hudevents.WarTracker;
 import cf.avicia.avomod2.client.eventhandlers.hudevents.WorldInfoOnTab;
 import cf.avicia.avomod2.client.eventhandlers.inventoryclickedevents.TriggerInventoryMouseClickedEvents;
 import cf.avicia.avomod2.client.eventhandlers.screenevents.GuildBankKeybind;
+import cf.avicia.avomod2.client.eventhandlers.screenevents.GhostsKeybind;
 import cf.avicia.avomod2.client.eventhandlers.screenevents.TerritoryMenuKeybind;
 import cf.avicia.avomod2.client.eventhandlers.screenevents.TriggerScreenEvents;
 import cf.avicia.avomod2.client.renderer.TerritoryOutlineRenderer;
@@ -51,6 +52,7 @@ public class AvoMod2Client implements ClientModInitializer {
         WorldInfoOnTab.updateUpTimes();
         CommandInitializer.initializeCommands();
         GuildBankKeybind.init();
+        GhostsKeybind.init();
         TerritoryMenuKeybind.init();
         EmotesKeybind.init();
         EmotesGui.updateFromConfig();
@@ -78,6 +80,7 @@ public class AvoMod2Client implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             TerritoryData.onTick();
             GuildBankKeybind.onTick();
+            GhostsKeybind.onTick();
             TerritoryMenuKeybind.onTick();
             EmotesKeybind.onTick();
             TerritoryOutlineRenderer.onTick();
