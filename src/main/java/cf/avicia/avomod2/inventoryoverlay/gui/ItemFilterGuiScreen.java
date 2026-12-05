@@ -25,8 +25,6 @@ public class ItemFilterGuiScreen extends Screen {
     private Screen previousScreen;
     private boolean itemFilterGuiPreviouslyOpened;
 
-    private final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
-
     private RegularButtonWidget backButton;
     private ButtonWidget addFilterButton;
     private final ArrayList<DropdownWidget> filterListOption;

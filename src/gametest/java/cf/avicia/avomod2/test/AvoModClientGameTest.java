@@ -237,6 +237,23 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 ctx.runOnClient(c -> cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.searchLore = false);
                 ctx.setScreen(() -> null);
 
+                // Filter screen (overlay's filter button). It used to be created when InventoryOverlay loaded, which could
+                // be before the game's font existed, and then crashed on its first draw.
+                ctx.setScreen(() -> new InventoryScreen(net.minecraft.client.MinecraftClient.getInstance().player));
+                ctx.waitForScreen(InventoryScreen.class);
+                ctx.runOnClient(c -> {
+                    try {
+                        var getter = cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.class.getDeclaredMethod("filterScreen");
+                        getter.setAccessible(true);
+                        ((cf.avicia.avomod2.inventoryoverlay.gui.ItemFilterGuiScreen) getter.invoke(null)).open(c.currentScreen);
+                    } catch (ReflectiveOperationException e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+                ctx.waitTicks(5);
+                ctx.takeScreenshot("11-item-filters");
+                ctx.setScreen(() -> null);
+
                 // Item info panel (left-click an overlay item): one screenshot per kind of item.
                 ctx.runOnClient(c -> cf.avicia.avomod2.inventoryoverlay.util.LootPools.refreshIfStale());
                 ctx.waitFor(c -> cf.avicia.avomod2.inventoryoverlay.util.LootPools.loaded(), 400);
