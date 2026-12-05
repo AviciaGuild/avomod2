@@ -7,6 +7,7 @@ import cf.avicia.avomod2.client.locationselements.Element;
 import cf.avicia.avomod2.client.locationselements.ElementGroup;
 import cf.avicia.avomod2.client.locationselements.RectangleElement;
 import cf.avicia.avomod2.client.locationselements.TextElement;
+import cf.avicia.avomod2.client.renderer.territoryhighlight.TerritoryFloorPainter;
 import cf.avicia.avomod2.utils.BeaconManager;
 import cf.avicia.avomod2.utils.TerritoryData;
 import com.google.gson.JsonElement;
@@ -97,41 +98,30 @@ public class TerritoryOutlineRenderer {
                     continue;
                 }
 
+                int cageColor = new Color(inTerr ? 0 : 255, inTerr ? 255 : 0, 0).getRGB();
                 for (int level = yPos / 4 - 20; level < yPos / 4 + 20; level++) {
-                    GizmoDrawing.box(new Box(startX, 4 * level, startZ, endX, 4 * level, endZ), DrawStyle.stroked(new Color(inTerr ? 0 : 255, inTerr ? 255 : 0, 0).getRGB(), 2));
+                    GizmoDrawing.box(new Box(startX, 4 * level, startZ, endX, 4 * level, endZ), DrawStyle.stroked(cageColor, 2));
+                }
+                // Vertical lines every 8 blocks along the edges, so the cage reads as a grid.
+                double gridBottom = 4 * (yPos / 4 - 20), gridTop = 4 * (yPos / 4 + 19);
+                for (int x = startX; x <= endX; x += 8) {
+                    GizmoDrawing.line(new Vec3d(x, gridBottom, startZ), new Vec3d(x, gridTop, startZ), cageColor, 2);
+                    GizmoDrawing.line(new Vec3d(x, gridBottom, endZ), new Vec3d(x, gridTop, endZ), cageColor, 2);
+                }
+                for (int z = startZ; z <= endZ; z += 8) {
+                    GizmoDrawing.line(new Vec3d(startX, gridBottom, z), new Vec3d(startX, gridTop, z), cageColor, 2);
+                    GizmoDrawing.line(new Vec3d(endX, gridBottom, z), new Vec3d(endX, gridTop, z), cageColor, 2);
                 }
 
                 if (!ConfigsHandler.getConfigBoolean("highlightFloor")) {
                     continue;
                 }
 
-                ClientWorld world = MinecraftClient.getInstance().world;
-                if (world == null) return;
-
-                BlockPos.Mutable pos = new BlockPos.Mutable();
-                double topY = 0;
-
-                // Find the highest solid block below yPos
-                for (int y = yPos; y >= world.getBottomY(); y--) {
-                    pos.set(xPos, y, zPos);
-                    if (world.getBlockState(pos).isOpaque() || !world.getBlockState(pos).getFluidState().isOf(Fluids.EMPTY)) {
-                        topY = y + 1.0; // top surface of the block
-                        break;
-                    }
+                // One territory only (the painter caches its shapes): the soonest war, else the one you stand in.
+                boolean paintThis = BeaconManager.soonestTerritory != null ? territory.getKey().equals(BeaconManager.soonestTerritory) : inTerr;
+                if (paintThis) {
+                    TerritoryFloorPainter.render(startX, startZ, endX, endZ);
                 }
-
-                // If we didn’t find any solid block, skip
-                if (topY == 0) return;
-
-                // Define the rectangle corners
-                Vec3d nwd = new Vec3d(startX, topY, startZ);
-                Vec3d seu = new Vec3d(endX, topY, endZ);
-
-                // Draw the filled “carpet” with Gizmo
-                GizmoDrawing.face(nwd, seu, Direction.UP, DrawStyle.filled(inTerr ? 0x6000FF00  // green, semi-transparent
-                        : 0x60FF0000  // red, semi-transparent
-                ));
-
 
 //                // Render "Carpet" or "Floor" at block surface, in patches at a time
 //                MatrixStack matrixStack = context.matrices();
