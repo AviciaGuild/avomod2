@@ -7,13 +7,52 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.render.*;
 import net.minecraft.client.render.block.entity.BeaconBlockEntityRenderer;
 import net.minecraft.client.util.math.MatrixStack;
-import org.joml.Matrix4f;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 
 import java.awt.*;
 
 public class BeaconManager {
     public static Coordinates compassLocation = null;
     public static String compassTerritory = null;
+
+    /** Set from the item info panel; separate from the war compass, which the attack menu clears every frame. */
+    public static Coordinates itemBeaconLocation = null;
+    public static String itemBeaconTitle = null;
+    /** Spawn radius of the item beacon's spot; the beacon clears itself once the player is that close (plus a margin). */
+    private static int itemBeaconRadius = 0;
+
+    public static void setItemBeacon(Coordinates location, String title, int radius) {
+        itemBeaconLocation = location;
+        itemBeaconTitle = title;
+        itemBeaconRadius = Math.max(0, radius);
+    }
+
+    public static void clearItemBeacon() {
+        itemBeaconLocation = null;
+        itemBeaconTitle = null;
+        itemBeaconRadius = 0;
+    }
+
+    /** Clears the item beacon when the player arrives at it. Called every client tick. */
+    public static void onTick() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (itemBeaconLocation == null || client.player == null) return;
+        double dx = itemBeaconLocation.x() - client.player.getX(), dz = itemBeaconLocation.z() - client.player.getZ();
+        if (Math.sqrt(dx * dx + dz * dz) <= Math.max(itemBeaconRadius, 4) + 4) {
+            client.player.sendMessage(Text.literal("[AvoMod] ").formatted(Formatting.DARK_AQUA)
+                    .append(Text.literal("Arrived at " + itemBeaconTitle + ", beacon cleared").formatted(Formatting.GRAY)), false);
+            clearItemBeacon();
+        }
+    }
+
+    /** Horizontal distance from the player, or -1 without a player. */
+    public static long distanceTo(Coordinates location) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || location == null) return -1;
+        double dx = location.x() - client.player.getX(), dz = location.z() - client.player.getZ();
+        return Math.round(Math.sqrt(dx * dx + dz * dz));
+    }
 
     public static Coordinates soonestTerritoryLocation = null;
     public static String soonestTerritory = null;
@@ -43,22 +82,31 @@ public class BeaconManager {
 
         matrices.push();
         matrices.translate(beaconDeltaX, beaconDeltaY, beaconDeltaZ);
-        BeaconBlockEntityRenderer.renderBeam(matrices, ctx.commandQueue(), BeaconBlockEntityRenderer.BEAM_TEXTURE, camera.getLastTickProgress(), 1.0F, camera.getFocusedEntity().age, 0, BeaconBlockEntityRenderer.MAX_BEAM_HEIGHT, color.getRGB(), 0.2F);
+        // (matrices, queue, texture, scale, animation time, beam start y, height, color, solid radius, glow radius).
+        // The arguments used to be passed in an older order, which drew a beam of height 0.
+        float animationTime = camera.getFocusedEntity().age + camera.getLastTickProgress();
+        BeaconBlockEntityRenderer.renderBeam(matrices, ctx.commandQueue(), BeaconBlockEntityRenderer.BEAM_TEXTURE, 1.0F, animationTime,
+                0, BeaconBlockEntityRenderer.MAX_BEAM_HEIGHT, color.getRGB(), 0.2F, 0.25F);
         matrices.pop();
 
         matrices.push();
         matrices.translate(titleDeltaX, titleDeltaY, titleDeltaZ);
         matrices.multiply(camera.getRotation());
-        matrices.scale(-0.025F, -0.025F, 0.025F);
+        matrices.scale(0.05F, -0.05F, 0.05F); // twice the vanilla label size (it floats 12 blocks away); positive X: a mirrored label faces away from the camera and is culled
 
-        Matrix4f matrix4f = matrices.peek().getPositionMatrix();
-        int backgroundColor = 500_000_000;
+        // Text goes through the render command queue too (the immediate buffers aren't drawn at this point), and colours
+        // need an alpha channel: 0xFFFFFF without one is fully transparent.
         TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
-        float titleX = (float) (-textRenderer.getWidth(title) / 2);
-        textRenderer.draw(title, titleX, 0f, 0xffffff, false, matrix4f, ctx.consumers(), TextRenderer.TextLayerType.SEE_THROUGH, backgroundColor, 255);
-        String distance = "§e" + Math.round(dist) + "m";
-        float distanceX = (float) (-textRenderer.getWidth(distance) / 2);
-        textRenderer.draw(distance, distanceX, -10f, 0xffffff, false, matrix4f, ctx.consumers(), TextRenderer.TextLayerType.SEE_THROUGH, backgroundColor, 255);
+        int fullBright = 0xF000F0;
+        int background = 0x40000000;
+        if (title != null) {
+            Text titleText = Text.literal(title);
+            ctx.commandQueue().submitText(matrices, -textRenderer.getWidth(titleText) / 2f, 0f, titleText.asOrderedText(), false,
+                    TextRenderer.TextLayerType.SEE_THROUGH, fullBright, 0xFFFFFFFF, background, 0);
+        }
+        Text distance = Text.literal(Math.round(dist) + "m").formatted(Formatting.YELLOW);
+        ctx.commandQueue().submitText(matrices, -textRenderer.getWidth(distance) / 2f, -10f, distance.asOrderedText(), false,
+                TextRenderer.TextLayerType.SEE_THROUGH, fullBright, 0xFFFFFFFF, background, 0);
         matrices.pop();
     }
 
@@ -66,6 +114,10 @@ public class BeaconManager {
         if (ConfigsHandler.getConfigBoolean("disableAll")) return;
         if (compassLocation != null) {
             drawBeamWithTitle(ctx, compassLocation, new Color(0, 50, 150, 255), compassTerritory);
+        }
+
+        if (itemBeaconLocation != null) {
+            drawBeamWithTitle(ctx, itemBeaconLocation, new Color(150, 50, 200, 255), itemBeaconTitle);
         }
 
         if (soonestTerritoryLocation != null && ConfigsHandler.getConfigBoolean("greenBeacon")) {
