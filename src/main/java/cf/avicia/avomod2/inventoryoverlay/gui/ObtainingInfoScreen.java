@@ -1,38 +1,84 @@
 package cf.avicia.avomod2.inventoryoverlay.gui;
 
+import cf.avicia.avomod2.client.commands.subcommands.BeaconCommand;
 import cf.avicia.avomod2.inventoryoverlay.item.DroppedBy;
 import cf.avicia.avomod2.inventoryoverlay.item.WynnItem;
-import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import cf.avicia.avomod2.inventoryoverlay.util.GatheringNodes;
+import cf.avicia.avomod2.inventoryoverlay.util.InventoryOverlayUtils;
+import cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler;
+import cf.avicia.avomod2.inventoryoverlay.util.LocationNames;
+import cf.avicia.avomod2.inventoryoverlay.util.LootPools;
+import cf.avicia.avomod2.utils.BeaconManager;
+import cf.avicia.avomod2.utils.Coordinates;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ConfirmLinkScreen;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.MutableText;
+import net.minecraft.text.OrderedText;
+import net.minecraft.text.StringVisitable;
+import net.minecraft.util.Language;
 import net.minecraft.text.Text;
-import oshi.util.tuples.Pair;
+import net.minecraft.util.Formatting;
 
-import java.awt.*;
 import java.net.URI;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * Item info panel, opened by left-clicking an item in the inventory overlay: a short summary, where to get the item
+ * (with map and compass-beacon links), this week's loot pools it is in, and its drop rules in plain words.
+ * Only sections with something to say are shown.
+ */
 public class ObtainingInfoScreen extends Screen {
+    private static final int PANEL_WIDTH = 320;
+    private static final int PADDING = 8;
+    private static final int HEADER_HEIGHT = 36;
+    private static final int ROW_HEIGHT = 12;
+    private static final int SECTION_GAP = 6;
+    private static final int BACKGROUND = 0xF0100A14;
+    private static final int LABEL_COLOR = 0xFF8A8A9A;
+    private static final int TEXT_COLOR = 0xFFE0E0E0;
+    private static final int LINK_COLOR = 0xFF55FFFF;
+    private static final int LINK_HOVER_COLOR = 0xFFFFFFFF;
+    private static final int DISTANCE_COLOR = 0xFFD8C47A;
+
+    private static final Map<String, String> SOURCE_LABELS = Map.ofEntries(
+            Map.entry("merchant", "Merchant"), Map.entry("dungeonMerchant", "Dungeon merchant"), Map.entry("raid", "Raid"),
+            Map.entry("challenge", "Challenge"), Map.entry("miniboss", "Miniboss"), Map.entry("lootrun", "Lootrun"),
+            Map.entry("quest", "Quest"), Map.entry("altar", "Boss altar"), Map.entry("dungeon", "Dungeon"),
+            Map.entry("event", "Event"), Map.entry("guild", "Guild reward"));
 
     private final Screen parentScreen;
     private final WynnItem wynnItem;
     private final ItemStack itemStack;
-    private final int windowWidth = 400;
-    private final int windowHeight = 200;
-    private final int frameSize = 20;
-    private int topLeftX;
-    private int topLeftY;
-    private int scrollAmount = 0;
-    private boolean haveRenderedButtonsBeenAdded = false;
+
+    /** A clickable word on a row, e.g. "Map". */
+    private record Link(String label, Runnable action) {}
+
+    /** One line of content: a grey section label, or text with optional links on the right. */
+    private record Row(Text text, boolean label, List<Link> links, Text trailing) {
+        Row(Text text, boolean label, List<Link> links) {
+            this(text, label, links, Text.empty());
+        }
+    }
+
+    /** Where a link was drawn this frame, for clicks. */
+    private record Hitbox(int x1, int y1, int x2, int y2, Runnable action) {}
+
+    private final List<Row> rows = new ArrayList<>();
+    private final List<Hitbox> hitboxes = new ArrayList<>();
+    private int panelX, panelY, panelHeight, contentTop, contentBottom;
+    private int scroll = 0;
+    private int lootPoolsVersion = -1;
+    private int gatheringNodesVersion = -1;
 
     public ObtainingInfoScreen(Screen parentScreen, WynnItem wynnItem, ItemStack itemStack) {
         super(itemStack.getName());
@@ -44,111 +90,365 @@ public class ObtainingInfoScreen extends Screen {
     @Override
     public void init() {
         super.init();
-        this.topLeftX = this.width / 2 - windowWidth / 2;
-        this.topLeftY = this.height / 2 - windowHeight / 2;
-        Screens.getButtons(this).add(new ItemButtonWidget(topLeftX, topLeftY, frameSize, itemStack, wynnItem));
-        Screens.getButtons(this).add(new RegularButtonWidget(topLeftX + windowWidth - frameSize, topLeftY, frameSize, frameSize, Text.of("§cX"), Text.of("Close"), button -> {
-            this.close();
-        }));
+        LootPools.refreshIfStale();
+        if ("material".equals(wynnItem.type)) GatheringNodes.refreshIfStale();
+        buildRows();
+        int contentHeight = rows.stream().mapToInt(r -> r.label() ? ROW_HEIGHT + SECTION_GAP : ROW_HEIGHT).sum();
+        panelHeight = Math.min(HEADER_HEIGHT + contentHeight + PADDING * 2, height - 20);
+        panelX = (width - PANEL_WIDTH) / 2;
+        panelY = (height - panelHeight) / 2;
+        contentTop = panelY + HEADER_HEIGHT + PADDING;
+        contentBottom = panelY + panelHeight - PADDING;
+        scroll = Math.max(0, Math.min(scroll, maxScroll()));
     }
 
     @Override
-    public void render(DrawContext drawContext, int mouseX, int mouseY, float delta) {
-        super.render(drawContext, mouseX, mouseY, delta);
-        // Draw background
-//        drawContext.getMatrices().pushMatrix();
-//        drawContext.getMatrices().translate(0f, 0f, 111f);
-//        drawContext.fill(topLeftX - 1, topLeftY - 1, topLeftX + windowWidth + 1, topLeftY + frameSize, new Color(100, 100,100).getRGB());
-//        drawContext.fill(topLeftX, topLeftY, topLeftX + windowWidth, topLeftY + frameSize, new Color(30, 15, 30).getRGB());
-//        drawContext.fill(topLeftX - 1, topLeftY  + windowHeight - frameSize, topLeftX + windowWidth + 1, topLeftY + windowHeight, new Color(100, 100,100).getRGB());
-//        drawContext.fill(topLeftX, topLeftY + windowHeight - frameSize, topLeftX + windowWidth, topLeftY + windowHeight, new Color(30, 15, 30).getRGB());
-//        drawContext.drawTextWithShadow(textRenderer, this.title, topLeftX + frameSize + 5, this.height / 2 - windowHeight / 2 + 6, 0);
-        drawContext.getTextConsumer().text(topLeftX + frameSize + 5, this.height / 2 - windowHeight / 2 + 6, this.title);
-//        drawContext.getMatrices().popMatrix();
-//        drawContext.fill(topLeftX - 1, topLeftY, topLeftX, topLeftY + windowHeight, new Color(100, 100,100).getRGB());
-//        drawContext.fill(topLeftX, topLeftY, topLeftX + frameSize, topLeftY + windowHeight, new Color(30, 15, 30).getRGB());
-//        drawContext.fill(topLeftX + windowWidth, topLeftY, topLeftX + windowWidth + 1, topLeftY + windowHeight, new Color(100, 100,100).getRGB());
-//        drawContext.fill(topLeftX + windowWidth - frameSize, topLeftY, topLeftX + windowWidth, topLeftY + windowHeight, new Color(30, 15, 30).getRGB());
-        drawContext.fill(topLeftX + frameSize, topLeftY + frameSize, topLeftX + windowWidth - frameSize, topLeftY + windowHeight - frameSize, new Color(129, 100, 75).getRGB());
-        // Draw all buttons
-        // Draw all infoPair
-        List<Pair<Text, ClickableWidget>> info = new ArrayList<>();
-        info.add(new Pair<>(Text.of("This item has the following information about obtaining it:"), null));
-        if (wynnItem.dropMeta != null) {
-            info.add(new Pair<>(
-                            Text.of(wynnItem.dropMeta.name + " - " + wynnItem.dropMeta.getType() + " at " + wynnItem.dropMeta.coordinates.stream().map(String::valueOf).collect(Collectors.joining(", "))),
-                            null
-                    )
-            );
+    public void tick() {
+        // Loot pools and gathering nodes are fetched in the background; rebuild once they arrive.
+        if (LootPools.version() != lootPoolsVersion || GatheringNodes.version() != gatheringNodesVersion) {
+            clearAndInit();
         }
+    }
+
+    // ------------------------------------------------------------------------------------------------- content
+
+    private void buildRows() {
+        rows.clear();
+        lootPoolsVersion = LootPools.version();
+        gatheringNodesVersion = GatheringNodes.version();
+
+        // How to get
+        List<Row> sources = new ArrayList<>();
+        if (wynnItem.dropMeta != null && wynnItem.dropMeta.name != null) {
+            String label = SOURCE_LABELS.getOrDefault(wynnItem.dropMeta.getType(), capitalize(wynnItem.dropMeta.getType().replace(", ", " / ")));
+            MutableText text = Text.literal(label + ": ").withColor(LABEL_COLOR).append(Text.literal(wynnItem.dropMeta.name).withColor(TEXT_COLOR));
+            List<Integer> c = wynnItem.dropMeta.coordinates;
+            List<Link> links = new ArrayList<>();
+            Text trailing = Text.empty();
+            if (c != null && c.size() >= 3 && Math.abs(c.get(0)) < 99999) {
+                trailing = distanceSuffix(List.of(c));
+                links.add(coordsLink(List.of(c), wynnItem.dropMeta.name));
+                links.add(mapLink(List.of(c)));
+                links.add(beaconLink(List.of(c), wynnItem.dropMeta.name));
+            }
+            sources.add(new Row(text, false, links, trailing));
+        }
+        addSection("How to get", sources);
+
+        List<Row> mobs = new ArrayList<>();
         if (wynnItem.droppedBy != null) {
-            Set<String> duplicateNames = new HashSet<>();
-            for (DroppedBy droppedBy : wynnItem.droppedBy) {
-                if (duplicateNames.contains(droppedBy.name)) {
-                    continue;
+            Set<String> seen = new LinkedHashSet<>();
+            for (DroppedBy mob : wynnItem.droppedBy) {
+                if (mob.name == null || !seen.add(mob.name)) continue;
+                // The API lists some spots twice (332 of ~2,500 mobs): drop duplicates so counts and totem coverage are real.
+                List<List<Integer>> spots = mob.coords == null ? List.of() : mob.coords.stream().filter(s -> s != null && s.size() >= 3).distinct().toList();
+                MutableText text = Text.literal(mob.name).withColor(TEXT_COLOR);
+                if (spots.size() > 1) text.append(Text.literal("  " + spots.size() + " spots").withColor(LABEL_COLOR));
+                List<Link> links = new ArrayList<>();
+                Text trailing = Text.empty();
+                if (!spots.isEmpty()) {
+                    trailing = distanceSuffix(spots);
+                    links.add(coordsLink(spots, mob.name));
+                    links.add(mapLink(spots));
+                    links.add(beaconLink(spots, mob.name));
                 }
-                duplicateNames.add(droppedBy.name);
-                MutableText droppedByText = Text.literal("Dropped by: " + droppedBy.name);
-                String readableCoordinates = droppedBy.coords.stream()
-                        .map(integers -> integers.stream()
-                                .map(String::valueOf)
-                                .collect(Collectors.joining(", ")))
-                        .collect(Collectors.joining("\n")
-                        );
-                RegularButtonWidget infoButton = new RegularButtonWidget(topLeftX, 0, frameSize, frameSize, Text.of("§b!"), Text.of("Coordinates of " + droppedBy.name + ": \n" + readableCoordinates), button -> {
-                    this.haveRenderedButtonsBeenAdded = false;
-                    try {
-                        String joinedCoordinates = droppedBy.coords.stream()
-                                .map(integers -> integers.stream()
-                                        .map(String::valueOf)
-                                        .collect(Collectors.joining(",")))
-                                .collect(Collectors.joining(",")
-                                );
-                        ConfirmLinkScreen.open(this, new URI("https://map.wynncraft.com/?coords=" + joinedCoordinates)
-                        );
-                    } catch (Exception e) {
-                        e.printStackTrace();
+                mobs.add(new Row(text, false, links, trailing));
+            }
+        }
+        addSection("Dropped by", mobs);
+
+        // Gathered from (materials): the profession nodes of the material's resource.
+        String[] gathering = "material".equals(wynnItem.type) ? GatheringNodes.resourceAndProfession(wynnItem.name) : null;
+        if (gathering != null) {
+            String resource = gathering[0], profession = gathering[1];
+            String nodeName = capitalize(resource.toLowerCase(Locale.ROOT));
+            List<Row> nodeRows = new ArrayList<>();
+            if (!GatheringNodes.loaded()) {
+                nodeRows.add(new Row(Text.literal("Loading gathering nodes…").withColor(LABEL_COLOR), false, List.of()));
+            } else {
+                List<GatheringNodes.Node> nodes = GatheringNodes.forResource(resource);
+                if (nodes.isEmpty()) {
+                    nodeRows.add(new Row(Text.literal("No " + nodeName + " nodes found").withColor(LABEL_COLOR), false, List.of()));
+                } else {
+                    List<List<Integer>> spots = nodes.stream().map(n -> List.of(n.x(), n.y(), n.z())).toList();
+                    int level = nodes.stream().mapToInt(GatheringNodes.Node::level).min().orElse(0);
+                    MutableText text = Text.literal(nodes.size() + " " + nodeName + " nodes").withColor(TEXT_COLOR);
+                    if (level > 0) text.append(Text.literal("  Lv. " + level).withColor(LABEL_COLOR));
+                    String title = nodeName + " node";
+                    nodeRows.add(new Row(text, false, List.of(coordsLink(spots, nodeName + " nodes"), mapLink(spots), beaconLink(spots, title)), distanceSuffix(spots)));
+                    // Some resources exist for several professions (Dernic: all four, Molten: mining and fishing). The API
+                    // labels all their nodes the same, so the list mixes e.g. Dernic ores and trees.
+                    java.util.Set<String> shared = ItemsDataHandler.items == null ? java.util.Set.of()
+                            : GatheringNodes.professionsOf(resource, ItemsDataHandler.items.keySet());
+                    List<String> others = shared.stream().filter(p -> !p.equals(profession)).map(p -> p.toLowerCase(Locale.ROOT)).toList();
+                    if (!others.isEmpty()) {
+                        String list = others.size() == 1 ? others.getFirst()
+                                : String.join(", ", others.subList(0, others.size() - 1)) + " & " + others.getLast();
+                        nodeRows.add(new Row(Text.literal("Mixed with " + list + " nodes").withColor(LABEL_COLOR), false, List.of()));
                     }
-                }, 1f);
-                info.add(new Pair<>(droppedByText, infoButton));
-            }
-        }
-        if (wynnItem.dropRestriction != null) {
-            info.add(new Pair<>(Text.of("Drop Restriction: " + wynnItem.dropRestriction), null));
-        }
-        if (wynnItem.type.equals("material")) {
-            info.add(new Pair<>(Text.of("Profession Material: " + wynnItem.requirements.level + " " + wynnItem.getProfessionLabel()), null));
-        }
-        int rowIndex = 1;
-        for (Pair<Text, ClickableWidget> infoPair : info) {
-            final int y = scrollAmount + this.height / 2 - windowHeight / 2 + frameSize * rowIndex++;
-            if (y < topLeftY || y > topLeftY + windowHeight - frameSize) {
-                continue;
-            }
-//            drawContext.drawTextWithShadow(textRenderer, infoPair.getA(), topLeftX + frameSize + 5, y + 6, 0xffffff);
-            drawContext.getTextConsumer().text(topLeftX + frameSize + 5, y + 6, infoPair.getA());
-            if (!haveRenderedButtonsBeenAdded) {
-                if (infoPair.getB() != null) {
-                    Screens.getButtons(this).add(infoPair.getB());
-                    infoPair.getB().setY(y);
                 }
             }
+            addSection("Gathered from", nodeRows);
         }
-        haveRenderedButtonsBeenAdded = true;
+
+        // This week's loot pools
+        List<Row> pools = new ArrayList<>();
+        for (LootPools.Entry entry : LootPools.forItem(wynnItem.name != null ? wynnItem.name : wynnItem.internalName)) {
+            MutableText text = Text.literal(entry.poolName()).withColor(TEXT_COLOR);
+            String type = entry.poolType().equalsIgnoreCase("CAMP") ? "Lootrun" : capitalize(entry.poolType().toLowerCase(Locale.ROOT));
+            if (!type.isEmpty()) text.append(Text.literal("  " + type).withColor(LABEL_COLOR));
+            if (entry.shiny()) text.append(Text.literal("  ★ Shiny").formatted(Formatting.GOLD));
+            pools.add(new Row(text, false, List.of()));
+        }
+        addSection("In this week's loot pools", pools);
+
+        // Drop rules
+        String rule = dropRule(wynnItem.dropRestriction);
+        if (rule != null) addSection("Drops", List.of(new Row(Text.literal(rule).withColor(TEXT_COLOR), false, List.of())));
+
+        if (rows.isEmpty()) {
+            rows.add(new Row(Text.literal("No information about obtaining this item.").withColor(LABEL_COLOR), false, List.of()));
+        }
+    }
+
+    private void addSection(String title, List<Row> content) {
+        if (content.isEmpty()) return;
+        rows.add(new Row(Text.literal(title.toUpperCase(Locale.ROOT)).withColor(LABEL_COLOR), true, List.of()));
+        rows.addAll(content);
+    }
+
+    private static String dropRule(String restriction) {
+        if (restriction == null) return null;
+        return switch (restriction) {
+            case "normal" -> "Can drop from any mob or loot chest in its level range.";
+            case "lootchest" -> "Only drops from loot chests in its level range.";
+            case "never" -> "Doesn't drop randomly from mobs or loot chests.";
+            case "dungeon" -> "Drops in dungeons.";
+            default -> null;
+        };
+    }
+
+    /** "Legendary Wand · Lv. 105 · Mage · 3 powder slots" (only the parts the item has). */
+    private Text subtitle() {
+        List<String> parts = new ArrayList<>();
+        String kind = wynnItem.subType != null ? wynnItem.subType : wynnItem.type;
+        String tier = wynnItem.tier != null && !wynnItem.tier.startsWith("TIER_") ? capitalize(wynnItem.tier) + " " : "";
+        if (kind != null) parts.add(tier + capitalize(kind));
+        if (wynnItem.requirements != null) {
+            if (wynnItem.requirements.level > 0) parts.add("Lv. " + wynnItem.requirements.level);
+            if (wynnItem.requirements.classRequirement != null) parts.add(capitalize(wynnItem.requirements.classRequirement));
+        }
+        List<String> professions = wynnItem.getProfessions();
+        if (professions != null && !professions.isEmpty() && ("ingredient".equals(wynnItem.type) || "material".equals(wynnItem.type))) {
+            String joined = professions.stream().map(ObtainingInfoScreen::capitalize).collect(Collectors.joining(", "));
+            if (parts.isEmpty() || !parts.getFirst().endsWith(joined)) parts.add(joined);
+        }
+        if (wynnItem.powderSlots != null && wynnItem.powderSlots > 0) {
+            parts.add(wynnItem.powderSlots + (wynnItem.powderSlots == 1 ? " powder slot" : " powder slots"));
+        }
+        return Text.literal(String.join(" · ", parts)).withColor(LABEL_COLOR);
+    }
+
+    /** "  1.9km" to the nearest spot, or nothing without a player. */
+    private static Text distanceSuffix(List<List<Integer>> spots) {
+        double distance = distanceTo(nearest(spots));
+        if (distance == Double.MAX_VALUE) return Text.empty();
+        return Text.literal("  " + LocationNames.formatDistance(distance)).withColor(DISTANCE_COLOR);
+    }
+
+    private Link mapLink(List<List<Integer>> spots) {
+        // At most the 50 nearest spots, so the link stays a sane length (some resources have thousands of nodes).
+        List<List<Integer>> sorted = new ArrayList<>(spots);
+        sorted.sort(java.util.Comparator.comparingDouble(ObtainingInfoScreen::distanceTo));
+        String coords = sorted.stream().limit(50).map(s -> s.get(0) + "," + s.get(1) + "," + s.get(2)).collect(Collectors.joining(","));
+        return new Link("Map", () -> {
+            try {
+                ConfirmLinkScreen.open(this, new URI("https://map.wynncraft.com/?coords=" + coords));
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    /** Prints every spot in chat, nearest first: "x, y, z" (clickable for Wynntils users), radius and distance. */
+    private Link coordsLink(List<List<Integer>> spots, String name) {
+        return new Link("Coords", () -> {
+            List<List<Integer>> sorted = new ArrayList<>(spots);
+            sorted.sort(java.util.Comparator.comparingDouble(ObtainingInfoScreen::distanceTo));
+            chat(Text.literal(name).withColor(TEXT_COLOR).append(Text.literal(sorted.size() == 1 ? ":" : " (" + sorted.size() + " spots, nearest first):").withColor(LABEL_COLOR)));
+            int shown = Math.min(sorted.size(), 10);
+            for (int i = 0; i < shown; i++) chat(Text.literal("  ").append(describe(sorted.get(i))));
+            if (sorted.size() > shown) chat(Text.literal("  … and " + (sorted.size() - shown) + " more (see Map)").withColor(LABEL_COLOR));
+        });
+    }
+
+    /**
+     * Sets the item beacon to the nearest spot (and says so in chat, with a [Clear] link). Shows "Clear beacon" while
+     * this row's beacon is active, even after the player moved and another spot became the nearest.
+     */
+    private Link beaconLink(List<List<Integer>> spots, String title) {
+        boolean active = BeaconManager.itemBeaconLocation != null && title.equals(BeaconManager.itemBeaconTitle);
+        return new Link(active ? "Clear beacon" : "Beacon", () -> {
+            if (BeaconManager.itemBeaconLocation != null && title.equals(BeaconManager.itemBeaconTitle)) {
+                BeaconManager.clearItemBeacon();
+                chat(Text.literal("Beacon cleared").withColor(LABEL_COLOR));
+            } else {
+                List<Integer> spot = nearest(spots);
+                BeaconManager.setItemBeacon(new Coordinates(spot.get(0), spot.get(1), spot.get(2)), title, spot.size() > 3 ? spot.get(3) : 0);
+                chat(Text.literal("Beacon set: ").withColor(LABEL_COLOR).append(Text.literal(title + "  ").withColor(TEXT_COLOR))
+                        .append(describe(spot)).append(Text.literal("  ")).append(BeaconCommand.clearLink("/am beacon clear")));
+            }
+            clearAndInit();
+        });
+    }
+
+    /** "869, 123, -616  within 10 blocks  in Thesead  245m away" */
+    private static Text describe(List<Integer> spot) {
+        MutableText text = Text.literal(spot.get(0) + ", " + spot.get(1) + ", " + spot.get(2)).formatted(Formatting.AQUA);
+        if (spot.size() > 3 && spot.get(3) > 0) text.append(Text.literal("  within " + spot.get(3) + " blocks").withColor(LABEL_COLOR));
+        String place = LocationNames.describe(spot.get(0), spot.get(2));
+        if (place != null) text.append(Text.literal("  " + place).withColor(TEXT_COLOR));
+        double distance = distanceTo(spot);
+        if (distance < Double.MAX_VALUE) text.append(Text.literal("  " + LocationNames.formatDistance(distance) + " away").formatted(Formatting.YELLOW));
+        return text;
+    }
+
+    private static void chat(Text message) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player != null) {
+            client.player.sendMessage(Text.literal("[AvoMod] ").formatted(Formatting.DARK_AQUA).append(message), false);
+        }
+    }
+
+    private static double distanceTo(List<Integer> spot) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null) return Double.MAX_VALUE;
+        double dx = spot.get(0) - client.player.getX(), dz = spot.get(2) - client.player.getZ();
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
+    private static List<Integer> nearest(List<List<Integer>> spots) {
+        return spots.stream().min(java.util.Comparator.comparingDouble(ObtainingInfoScreen::distanceTo)).orElse(spots.getFirst());
+    }
+
+    private static String capitalize(String s) {
+        if (s == null || s.isEmpty()) return "";
+        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    // ------------------------------------------------------------------------------------------------- drawing
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        super.renderBackground(context, mouseX, mouseY, delta);
+        // Drawn here, on its own layer below render(), so text and links can never end up underneath it.
+        int border = 0xFF000000 | wynnItem.getBackgroundColor();
+        context.fill(panelX, panelY, panelX + PANEL_WIDTH, panelY + panelHeight, BACKGROUND);
+        context.drawStrokedRectangle(panelX, panelY, PANEL_WIDTH, panelHeight, border);
+        context.drawHorizontalLine(panelX + PADDING, panelX + PANEL_WIDTH - PADDING - 1, panelY + HEADER_HEIGHT, 0x40FFFFFF);
+    }
+
+    @Override
+    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        super.render(context, mouseX, mouseY, delta);
+        hitboxes.clear();
+
+        // Header: icon, name, summary, and links on the right.
+        context.drawItem(itemStack, panelX + PADDING, panelY + PADDING + 2);
+        int textX = panelX + PADDING + 22;
+        context.drawTextWithShadow(textRenderer, wynnItem.getFormattedDisplayName(wynnItem.name), textX, panelY + PADDING, 0xFFFFFFFF);
+        context.drawTextWithShadow(textRenderer, subtitle(), textX, panelY + PADDING + 12, LABEL_COLOR);
+        int right = panelX + PANEL_WIDTH - PADDING;
+        right = drawLink(context, new Link("×", this::close), right, panelY + PADDING, mouseX, mouseY) - 8;
+        drawLink(context, new Link("Wiki", () -> InventoryOverlayUtils.openWikiURL(wynnItem, this)), right, panelY + PADDING, mouseX, mouseY);
+
+        // Content, clipped to the panel and scrollable.
+        context.enableScissor(panelX, contentTop, panelX + PANEL_WIDTH, contentBottom);
+        int y = contentTop - scroll;
+        boolean first = true;
+        for (Row row : rows) {
+            if (row.label() && !first) y += SECTION_GAP;
+            first = false;
+            if (y + ROW_HEIGHT > contentTop && y < contentBottom) {
+                int linkRight = panelX + PANEL_WIDTH - PADDING;
+                for (int i = row.links().size() - 1; i >= 0; i--) {
+                    linkRight = drawLink(context, row.links().get(i), linkRight, y + 2, mouseX, mouseY) - 8;
+                }
+                // Shorten the text with "…" so it never runs into the links; the trailing part (distance) always stays.
+                int available = (row.links().isEmpty() ? panelX + PANEL_WIDTH - PADDING : linkRight) - (panelX + PADDING);
+                int trailingWidth = textRenderer.getWidth(row.trailing());
+                OrderedText main = fitted(row.text(), available - trailingWidth);
+                int x = panelX + PADDING;
+                context.drawTextWithShadow(textRenderer, main, x, y + 2, TEXT_COLOR);
+                if (trailingWidth > 0) context.drawTextWithShadow(textRenderer, row.trailing(), x + textRenderer.getWidth(main), y + 2, TEXT_COLOR);
+            }
+            y += ROW_HEIGHT;
+        }
+        context.disableScissor();
+
+        if (maxScroll() > 0) {
+            // Thin scrollbar so it's clear there is more.
+            int trackHeight = contentBottom - contentTop;
+            int thumbHeight = Math.max(10, trackHeight * trackHeight / (trackHeight + maxScroll()));
+            int thumbY = contentTop + (trackHeight - thumbHeight) * scroll / maxScroll();
+            context.fill(panelX + PANEL_WIDTH - 3, thumbY, panelX + PANEL_WIDTH - 1, thumbY + thumbHeight, 0x80FFFFFF);
+        }
+    }
+
+    /** Draws a link right-aligned at {@code right}, returns its left edge. Only clickable inside the visible area. */
+    private int drawLink(DrawContext context, Link link, int right, int y, int mouseX, int mouseY) {
+        int w = textRenderer.getWidth(link.label());
+        int x = right - w;
+        boolean visible = y >= panelY && y + 9 <= panelY + panelHeight
+                && (y < contentTop || (y + 9 > contentTop && y < contentBottom));
+        boolean hovered = visible && mouseX >= x - 1 && mouseX <= right + 1 && mouseY >= y - 1 && mouseY <= y + 9;
+        MutableText text = Text.literal(link.label());
+        if (hovered) text.formatted(Formatting.UNDERLINE);
+        context.drawTextWithShadow(textRenderer, text, x, y, hovered ? LINK_HOVER_COLOR : LINK_COLOR);
+        if (visible) hitboxes.add(new Hitbox(x - 1, y - 1, right + 1, y + 9, link.action()));
+        return x;
+    }
+
+    private OrderedText fitted(Text text, int maxWidth) {
+        if (textRenderer.getWidth(text) <= maxWidth) return text.asOrderedText();
+        StringVisitable trimmed = textRenderer.trimToWidth(text, maxWidth - textRenderer.getWidth("…"));
+        return Language.getInstance().reorder(StringVisitable.concat(trimmed, Text.literal("…").withColor(LABEL_COLOR)));
+    }
+
+    private int maxScroll() {
+        int contentHeight = 0;
+        boolean first = true;
+        for (Row row : rows) {
+            if (row.label() && !first) contentHeight += SECTION_GAP;
+            first = false;
+            contentHeight += ROW_HEIGHT;
+        }
+        return Math.max(0, contentHeight - (contentBottom - contentTop));
+    }
+
+    // ------------------------------------------------------------------------------------------------- input
+
+    @Override
+    public boolean mouseClicked(Click click, boolean doubled) {
+        if (click.button() == 0) {
+            for (Hitbox h : hitboxes) {
+                if (click.x() >= h.x1() && click.x() <= h.x2() && click.y() >= h.y1() && click.y() <= h.y2()) {
+                    h.action().run();
+                    return true;
+                }
+            }
+            boolean outside = click.x() < panelX || click.x() > panelX + PANEL_WIDTH || click.y() < panelY || click.y() > panelY + panelHeight;
+            if (outside) {
+                close();
+                return true;
+            }
+        }
+        return super.mouseClicked(click, doubled);
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        final int scrolledBy = (int) verticalAmount * (client != null ? client.options.getGuiScale().getValue() : 1);
-        scrollAmount += scrolledBy;
-        for (ClickableWidget widget : Screens.getButtons(this)) {
-            if (widget.getMessage().getString().equals("§b!")) {
-                final int y = widget.getY() + scrolledBy;
-                widget.visible = y >= topLeftY && y <= topLeftY + windowHeight - frameSize;
-                widget.setY(y);
-            }
-        }
-        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.round(verticalAmount * ROW_HEIGHT * 2)));
+        return true;
     }
 
     @Override
