@@ -236,6 +236,25 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 measure(ctx, "chest of real Warps, lore search, overlay filtered by 'walk speed'");
                 ctx.runOnClient(c -> cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.searchLore = false);
                 ctx.setScreen(() -> null);
+
+                // The item beacon must survive the HUD (the attack menu clears the war compass every frame).
+                ctx.runOnClient(c -> {
+                    // 30 blocks straight ahead, so the screenshot shows it.
+                    var target = c.player.getEntityPos().add(c.player.getRotationVector().multiply(1, 0, 1).normalize().multiply(30));
+                    cf.avicia.avomod2.utils.BeaconManager.setItemBeacon(new cf.avicia.avomod2.utils.Coordinates((int) target.x, (int) target.y, (int) target.z), "Test beacon", 0);
+                });
+                ctx.waitTicks(20);
+                ctx.takeScreenshot("13-item-beacon");
+                boolean beaconKept = ctx.computeOnClient(c -> cf.avicia.avomod2.utils.BeaconManager.itemBeaconLocation != null);
+                if (!beaconKept) throw new AssertionError("item beacon was cleared");
+                // Arriving at the beacon clears it.
+                ctx.runOnClient(c -> {
+                    var p = c.player.getBlockPos();
+                    cf.avicia.avomod2.utils.BeaconManager.setItemBeacon(new cf.avicia.avomod2.utils.Coordinates(p.getX(), p.getY(), p.getZ()), "Here", 0);
+                });
+                ctx.waitTicks(3);
+                boolean clearedOnArrival = ctx.computeOnClient(c -> cf.avicia.avomod2.utils.BeaconManager.itemBeaconLocation == null);
+                if (!clearedOnArrival) throw new AssertionError("item beacon was not cleared on arrival");
             }
         } finally {
             writeReport(ctx);
