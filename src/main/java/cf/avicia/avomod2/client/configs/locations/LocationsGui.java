@@ -42,7 +42,8 @@ public class LocationsGui extends Screen {
                 WarDPS.getElementsToDraw(224, 12523563, 24400, 36000),
                 BombBellTracker.getElementsToDraw(BombBellTracker.getSampleData()),
                 WorldInfoOnTab.getElementsToDraw(),
-                TerritoryOutlineRenderer.getElementsToDraw("Detlas")
+                TerritoryOutlineRenderer.getElementsToDraw("Detlas"),
+                cf.avicia.avomod2.client.renderer.totem.TotemPreview.getElementsToDraw(cf.avicia.avomod2.client.renderer.totem.TotemPreview.sampleLines())
         );
         Screens.getButtons(this).add(new ResetLocationsButton( this.width / 2 - 50, this.height - 30, 100, 20, "Reset to Defaults", this));
         Screens.getButtons(this).add(new RegularButtonWidget(10, 10, 50, 20, Text.of("Configs"), button -> AvoMod2Client.screenToRender = new ConfigsGui()));

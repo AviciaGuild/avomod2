@@ -23,6 +23,7 @@ public class TriggerChatEvents {
         }
         MakeShoutsClickable.onMessage(message);
         GhostsKeybind.onMessage(message);
+        cf.avicia.avomod2.client.renderer.totem.TotemTracker.onMessage(message);
         AutoSkipDialogue.onMessage(message);
         message = FilterMessages.onMessage(message);
         if (message == null) {

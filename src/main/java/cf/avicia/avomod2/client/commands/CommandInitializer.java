@@ -34,6 +34,7 @@ public class CommandInitializer {
                             .then(CongratulateCommand.command("congratulate"))
                             .then(WarsCommand.command("wars"))
                             .then(BeaconCommand.command("beacon"))
+                            .then(TotemCommand.command("totem"))
                             .executes(context -> {
                                 context.getSource().sendFeedback(Text.literal("Command for AvoMod2"));
                                 return 0;

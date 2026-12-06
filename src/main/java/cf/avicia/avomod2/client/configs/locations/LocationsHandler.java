@@ -23,6 +23,7 @@ public class LocationsHandler {
         put("warDPS", "0,0.2,true");
         put("bombBellTracker", "1,0.25,false");
         put("territoryName", "1,0.75,false");
+        put("totemPreview", "0,0.35,true");
     }};
 
     public static void initializeLocations() {
