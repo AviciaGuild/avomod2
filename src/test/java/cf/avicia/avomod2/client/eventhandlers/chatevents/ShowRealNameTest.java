@@ -57,4 +57,15 @@ class ShowRealNameTest {
         assertTrue(pillKept);
         assertTrue(result.getString().contains("(RealName2)"), result.getString());
     }
+
+    @Test
+    void keepsTheChatTimestamp() {
+        // The timestamp hook runs first: the timestamp is the top-level text and the message its child. Rebuilding
+        // the message used to drop that top-level text, so nicknamed players' messages had no timestamp (2026-12-06).
+        Text stamped = Text.of("§8[§710:17:08§8]§f ");
+        stamped.getSiblings().add(chat.get("friend_login_icon"));
+        String shown = ShowRealName.addRealName(stamped).getString();
+        assertTrue(shown.startsWith("§8[§710:17:08§8]§f "), shown);
+        assertTrue(shown.contains("(RealName5)"), shown);
+    }
 }
