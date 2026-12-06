@@ -2,6 +2,7 @@ package cf.avicia.avomod2.client.eventhandlers.chatevents;
 
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import net.minecraft.text.HoverEvent;
+import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 
 public class ShowRealName {
@@ -20,7 +21,9 @@ public class ShowRealName {
         if (!messageHasNickHoverDeep(message)) {
             return message;
         }
-        Text finalMessage = Text.empty().fillStyle(message.getStyle());
+        // Keep this component's own text, not only its children: e.g. the chat timestamp is the top-level text with the
+        // message as its child, and starting from Text.empty() dropped the timestamp from every message with a nickname.
+        MutableText finalMessage = message.copyContentOnly().fillStyle(message.getStyle());
         if (!message.getSiblings().isEmpty()) {
             for (Text siblingMessage : message.getSiblings()) {
                 // Don't mess with components without nicknames, to minimize potential errors
