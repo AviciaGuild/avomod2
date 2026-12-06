@@ -1,6 +1,7 @@
 package cf.avicia.avomod2.client;
 
 import cf.avicia.avomod2.client.commands.CommandInitializer;
+import cf.avicia.avomod2.client.renderer.totem.TotemHighlight;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.client.configs.locations.LocationsHandler;
 import cf.avicia.avomod2.client.customevents.*;
@@ -55,6 +56,7 @@ public class AvoMod2Client implements ClientModInitializer {
         GuildBankKeybind.init();
         GhostsKeybind.init();
         ItemInfoKeybind.init();
+        cf.avicia.avomod2.client.renderer.totem.TotemPreview.initKeybind();
         TerritoryMenuKeybind.init();
         EmotesKeybind.init();
         EmotesGui.updateFromConfig();
@@ -74,16 +76,25 @@ public class AvoMod2Client implements ClientModInitializer {
 
         // Beacon beams go through the render command queue, which is drawn together with the entities: submitting
         // them AFTER_ENTITIES is too late (they were never drawn).
-        WorldRenderEvents.BEFORE_ENTITIES.register(BeaconManager::onWorldRender);
+        WorldRenderEvents.BEFORE_ENTITIES.register(context -> {
+            BeaconManager.onWorldRender(context);
+            TotemHighlight.renderLabel(context);
+            cf.avicia.avomod2.client.renderer.totem.TotemPreview.renderLabels(context);
+        });
         WorldRenderEvents.AFTER_ENTITIES.register(context -> {
             WarTracker.afterEntityRender();
             TerritoryOutlineRenderer.renderOutline(context);
+            TotemHighlight.render(context);
+            cf.avicia.avomod2.client.renderer.totem.TotemPreview.render(context);
         });
 
         ScreenEvents.AFTER_INIT.register(TriggerScreenEvents::afterInit);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             TerritoryData.onTick();
             BeaconManager.onTick();
+            cf.avicia.avomod2.client.renderer.totem.TotemTracker.onTick();
+            cf.avicia.avomod2.client.renderer.totem.TotemPreview.onTick();
+            TotemHighlight.onTick();
             GuildBankKeybind.onTick();
             GhostsKeybind.onTick();
             TerritoryMenuKeybind.onTick();

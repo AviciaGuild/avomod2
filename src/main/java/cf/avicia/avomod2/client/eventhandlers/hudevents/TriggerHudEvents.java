@@ -23,6 +23,7 @@ public class TriggerHudEvents {
         WarDPS.render(drawContext);
         TerritoryOutlineRenderer.renderText(drawContext);
         AutoSkipDialogue.render(drawContext);
+        cf.avicia.avomod2.client.renderer.totem.TotemPreview.renderHud(drawContext);
     }
 
     public static ActionResult onBossBarRender(DrawContext drawContext, int x, int y, BossBar bossBar) {

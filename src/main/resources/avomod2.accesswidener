@@ -15,3 +15,4 @@ accessible method net/minecraft/client/gui/hud/ChatHud getHeight ()I
 accessible field net/minecraft/client/gui/hud/InGameHud overlayMessage Lnet/minecraft/text/Text;
 accessible field net/minecraft/client/gui/hud/InGameHud overlayRemaining I
 accessible field net/minecraft/client/gui/screen/ingame/HandledScreen focusedSlot Lnet/minecraft/screen/slot/Slot;
+accessible method net/minecraft/entity/decoration/DisplayEntity$TextDisplayEntity getText ()Lnet/minecraft/text/Text;

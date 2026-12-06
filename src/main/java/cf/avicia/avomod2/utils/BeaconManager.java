@@ -28,10 +28,12 @@ public class BeaconManager {
         itemBeaconRadius = Math.max(0, radius);
     }
 
+    /** Clears the item beacon and a totem recommendation shown with it. */
     public static void clearItemBeacon() {
         itemBeaconLocation = null;
         itemBeaconTitle = null;
         itemBeaconRadius = 0;
+        cf.avicia.avomod2.client.renderer.totem.TotemHighlight.clear();
     }
 
     /** Clears the item beacon when the player arrives at it. Called every client tick. */
@@ -42,7 +44,10 @@ public class BeaconManager {
         if (Math.sqrt(dx * dx + dz * dz) <= Math.max(itemBeaconRadius, 4) + 4) {
             client.player.sendMessage(Text.literal("[AvoMod] ").formatted(Formatting.DARK_AQUA)
                     .append(Text.literal("Arrived at " + itemBeaconTitle + ", beacon cleared").formatted(Formatting.GRAY)), false);
-            clearItemBeacon();
+            // Only the beam: a totem recommendation stays visible once you're there (cleared with /am beacon clear).
+            itemBeaconLocation = null;
+            itemBeaconTitle = null;
+            itemBeaconRadius = 0;
         }
     }
 
