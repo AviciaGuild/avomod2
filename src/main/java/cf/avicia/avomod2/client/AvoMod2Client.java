@@ -1,6 +1,7 @@
 package cf.avicia.avomod2.client;
 
 import cf.avicia.avomod2.client.commands.CommandInitializer;
+import cf.avicia.avomod2.client.renderer.totem.TotemHighlight;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.client.configs.locations.LocationsHandler;
 import cf.avicia.avomod2.client.customevents.*;
@@ -74,10 +75,14 @@ public class AvoMod2Client implements ClientModInitializer {
 
         // Beacon beams go through the render command queue, which is drawn together with the entities: submitting
         // them AFTER_ENTITIES is too late (they were never drawn).
-        WorldRenderEvents.BEFORE_ENTITIES.register(BeaconManager::onWorldRender);
+        WorldRenderEvents.BEFORE_ENTITIES.register(context -> {
+            BeaconManager.onWorldRender(context);
+            TotemHighlight.renderLabel(context);
+        });
         WorldRenderEvents.AFTER_ENTITIES.register(context -> {
             WarTracker.afterEntityRender();
             TerritoryOutlineRenderer.renderOutline(context);
+            TotemHighlight.render(context);
         });
 
         ScreenEvents.AFTER_INIT.register(TriggerScreenEvents::afterInit);

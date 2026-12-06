@@ -86,6 +86,71 @@ public final class SurfaceHeights {
         return UNKNOWN;
     }
 
+    private static final Map<Long, Double> topCache = new HashMap<>();
+    private static final Map<String, Double> floorCache = new HashMap<>();
+    private static int extraCacheGeneration = -1;
+
+    private static void syncExtraCaches() {
+        if (extraCacheGeneration != generation) {
+            topCache.clear();
+            floorCache.clear();
+            extraCacheGeneration = generation;
+        }
+    }
+
+    /** The column's top surface (leaves ignored), independent of the player. {@link #UNKNOWN} if not loaded. */
+    public static double topSurfaceY(ClientWorld world, int x, int z) {
+        syncExtraCaches();
+        long key = (((long) x) << 32) ^ (z & 0xffffffffL);
+        Double cached = topCache.get(key);
+        if (cached != null) return cached;
+        if (!world.isChunkLoaded(x >> 4, z >> 4)) return UNKNOWN;
+        int top = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
+        BlockPos.Mutable pos = new BlockPos.Mutable();
+        double result = UNKNOWN;
+        for (int y = top - 1; y >= Math.max(world.getBottomY(), top - 24); y--) {
+            pos.set(x, y, z);
+            double surface = surfaceOf(world, pos);
+            if (!Double.isNaN(surface)) {
+                result = surface;
+                break;
+            }
+        }
+        topCache.put(key, result);
+        return result;
+    }
+
+    /**
+     * The standable floor (a block to stand on with two free blocks above) closest to {@code nearY}, searching at most
+     * {@code maxDistance} blocks up and down. {@link #UNKNOWN} if there is none or the chunk isn't loaded.
+     */
+    public static double floorNear(ClientWorld world, int x, int z, int nearY, int maxDistance) {
+        syncExtraCaches();
+        String key = x + "," + z + "," + nearY + "," + maxDistance;
+        Double cached = floorCache.get(key);
+        if (cached != null) return cached;
+        if (!world.isChunkLoaded(x >> 4, z >> 4)) return UNKNOWN;
+        BlockPos.Mutable pos = new BlockPos.Mutable();
+        double result = UNKNOWN;
+        for (int d = 0; d <= maxDistance && Double.isNaN(result); d++) {
+            for (int y : d == 0 ? new int[]{nearY} : new int[]{nearY - d, nearY + d}) {
+                if (y < world.getBottomY() || y > world.getTopYInclusive()) continue;
+                pos.set(x, y, z);
+                double surface = surfaceOf(world, pos);
+                if (Double.isNaN(surface) || !passable(world, pos.set(x, y + 1, z)) || !passable(world, pos.set(x, y + 2, z))) continue;
+                result = surface;
+                break;
+            }
+        }
+        floorCache.put(key, result);
+        return result;
+    }
+
+    private static boolean passable(ClientWorld world, BlockPos pos) {
+        BlockState state = world.getBlockState(pos);
+        return state.getCollisionShape(world, pos).isEmpty() || !state.getFluidState().isEmpty();
+    }
+
     private static double surfaceOf(ClientWorld world, BlockPos pos) {
         BlockState state = world.getBlockState(pos);
         FluidState fluid = state.getFluidState();

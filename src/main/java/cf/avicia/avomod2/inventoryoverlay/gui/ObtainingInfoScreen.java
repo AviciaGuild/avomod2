@@ -1,6 +1,8 @@
 package cf.avicia.avomod2.inventoryoverlay.gui;
 
 import cf.avicia.avomod2.client.commands.subcommands.BeaconCommand;
+import cf.avicia.avomod2.client.renderer.totem.TotemHighlight;
+import cf.avicia.avomod2.client.renderer.totem.TotemPlanner;
 import cf.avicia.avomod2.inventoryoverlay.item.DroppedBy;
 import cf.avicia.avomod2.inventoryoverlay.item.WynnItem;
 import cf.avicia.avomod2.inventoryoverlay.util.GatheringNodes;
@@ -38,7 +40,7 @@ import java.util.stream.Collectors;
  * Only sections with something to say are shown.
  */
 public class ObtainingInfoScreen extends Screen {
-    private static final int PANEL_WIDTH = 320;
+    private static final int PANEL_WIDTH = 350;
     private static final int PADDING = 8;
     private static final int HEADER_HEIGHT = 36;
     private static final int ROW_HEIGHT = 12;
@@ -151,6 +153,7 @@ public class ObtainingInfoScreen extends Screen {
                     links.add(coordsLink(spots, mob.name));
                     links.add(mapLink(spots));
                     links.add(beaconLink(spots, mob.name));
+                    links.add(totemLink(spots, mob.name));
                 }
                 mobs.add(new Row(text, false, links, trailing));
             }
@@ -301,6 +304,23 @@ public class ObtainingInfoScreen extends Screen {
         });
     }
 
+    /**
+     * Recommends where to place a Mob Totem for this mob (the spot whose ~25-block range covers the most spawn spots),
+     * shows it in the world with the spawn spots on the ground, and points the item beacon at it.
+     */
+    private Link totemLink(List<List<Integer>> spots, String mob) {
+        boolean active = TotemHighlight.isActiveFor(mob);
+        return new Link(active ? "Clear totem" : "Totem", () -> {
+            if (TotemHighlight.isActiveFor(mob)) {
+                BeaconManager.clearItemBeacon();
+                chat(Text.literal("Totem spot cleared").withColor(LABEL_COLOR));
+            } else {
+                TotemHighlight.start(spots.stream().map(s -> new TotemPlanner.Spot(s.get(0), s.get(1), s.get(2), s.size() > 3 ? s.get(3) : 0)).toList(), mob, false);
+            }
+            clearAndInit();
+        });
+    }
+
     /** "869, 123, -616  within 10 blocks  in Thesead  245m away" */
     private static Text describe(List<Integer> spot) {
         MutableText text = Text.literal(spot.get(0) + ", " + spot.get(1) + ", " + spot.get(2)).formatted(Formatting.AQUA);
@@ -356,7 +376,7 @@ public class ObtainingInfoScreen extends Screen {
         context.drawItem(itemStack, panelX + PADDING, panelY + PADDING + 2);
         int textX = panelX + PADDING + 22;
         context.drawTextWithShadow(textRenderer, wynnItem.getFormattedDisplayName(wynnItem.name), textX, panelY + PADDING, 0xFFFFFFFF);
-        context.drawTextWithShadow(textRenderer, subtitle(), textX, panelY + PADDING + 12, LABEL_COLOR);
+        context.drawTextWithShadow(textRenderer, fitted(subtitle(), panelX + PANEL_WIDTH - PADDING - textX), textX, panelY + PADDING + 12, LABEL_COLOR);
         int right = panelX + PANEL_WIDTH - PADDING;
         right = drawLink(context, new Link("×", this::close), right, panelY + PADDING, mouseX, mouseY) - 8;
         drawLink(context, new Link("Wiki", () -> InventoryOverlayUtils.openWikiURL(wynnItem, this)), right, panelY + PADDING, mouseX, mouseY);

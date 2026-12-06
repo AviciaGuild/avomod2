@@ -282,6 +282,49 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 ctx.takeScreenshot("13-item-beacon");
                 boolean beaconKept = ctx.computeOnClient(c -> cf.avicia.avomod2.utils.BeaconManager.itemBeaconLocation != null);
                 if (!beaconKept) throw new AssertionError("item beacon was cleared");
+                // Spawn spot heights: a floating stone platform 10 blocks above the ground acts like a roof over a cave.
+                var platform = ctx.computeOnClient(c -> c.player.getBlockPos().add(20, 0, 0));
+                sp.getServer().runCommand("fill " + (platform.getX() - 3) + " " + (platform.getY() + 9) + " " + (platform.getZ() - 3) + " "
+                        + (platform.getX() + 3) + " " + (platform.getY() + 9) + " " + (platform.getZ() + 3) + " minecraft:stone");
+                ctx.waitTicks(10);
+                String heights = ctx.computeOnClient(c -> {
+                    var w = c.world;
+                    int x = platform.getX(), z = platform.getZ(), ground = platform.getY();
+                    double top = cf.avicia.avomod2.client.renderer.territoryhighlight.SurfaceHeights.topSurfaceY(w, x, z);
+                    double nearGround = cf.avicia.avomod2.client.renderer.territoryhighlight.SurfaceHeights.floorNear(w, x, z, ground, 6);
+                    double nearPlatform = cf.avicia.avomod2.client.renderer.territoryhighlight.SurfaceHeights.floorNear(w, x, z, ground + 10, 6);
+                    double nowhere = cf.avicia.avomod2.client.renderer.territoryhighlight.SurfaceHeights.floorNear(w, x, z, ground - 30, 6);
+                    return top + "," + nearGround + "," + nearPlatform + "," + nowhere + "," + ground;
+                });
+                log("spawn heights (top, near ground, near platform, nowhere, ground y): " + heights);
+                String[] h = heights.split(",");
+                int groundY = Integer.parseInt(h[4]);
+                if (Double.parseDouble(h[0]) != groundY + 10) throw new AssertionError("top surface should be the platform: " + heights);
+                if (Double.parseDouble(h[1]) != groundY) throw new AssertionError("floor near the ground should be under the platform: " + heights);
+                if (Double.parseDouble(h[2]) != groundY + 10) throw new AssertionError("floor near the platform should be on it: " + heights);
+                if (!Double.isNaN(Double.parseDouble(h[3]))) throw new AssertionError("no floor 30 blocks down: " + heights);
+
+                // Totem recommendation: made-up spawn spots in front of the player, drawn on the terrain.
+                ctx.runOnClient(c -> {
+                    var ahead = c.player.getRotationVector().multiply(1, 0, 1).normalize();
+                    var side = new net.minecraft.util.math.Vec3d(-ahead.z, 0, ahead.x);
+                    var base = c.player.getEntityPos().add(ahead.multiply(32));
+                    java.util.List<cf.avicia.avomod2.client.renderer.totem.TotemPlanner.Spot> spots = new java.util.ArrayList<>();
+                    double[][] offsets = {{0, 0, 6}, {10, 4, 3}, {-8, 8, 8}, {4, -12, 0}, {-14, -6, 4}, {45, 10, 6}};
+                    for (double[] o : offsets) {
+                        var p = base.add(side.multiply(o[0])).add(ahead.multiply(o[1]));
+                        spots.add(new cf.avicia.avomod2.client.renderer.totem.TotemPlanner.Spot(p.x, p.z, o[2]));
+                    }
+                    var plan = cf.avicia.avomod2.client.renderer.totem.TotemPlanner.plan(spots, c.player.getX(), c.player.getZ(), 25);
+                    cf.avicia.avomod2.client.renderer.totem.TotemHighlight.set(plan, spots, "Test Mob", 25);
+                    log("totem plan: " + plan.covered().size() + " of " + plan.considered() + " at " + Math.round(plan.x()) + ", " + Math.round(plan.z()));
+                });
+                ctx.getInput().setCursorPos(0, 0);
+                ctx.runOnClient(c -> c.player.setPitch(10));
+                ctx.waitTicks(20);
+                ctx.takeScreenshot("14-totem-highlight");
+                ctx.runOnClient(c -> { c.player.setPitch(0); cf.avicia.avomod2.client.renderer.totem.TotemHighlight.clear(); });
+
                 // Arriving at the beacon clears it.
                 ctx.runOnClient(c -> {
                     var p = c.player.getBlockPos();
