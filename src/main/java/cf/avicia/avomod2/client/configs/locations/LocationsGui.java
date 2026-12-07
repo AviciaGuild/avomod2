@@ -43,7 +43,8 @@ public class LocationsGui extends Screen {
                 BombBellTracker.getElementsToDraw(BombBellTracker.getSampleData()),
                 WorldInfoOnTab.getElementsToDraw(),
                 TerritoryOutlineRenderer.getElementsToDraw("Detlas"),
-                cf.avicia.avomod2.client.renderer.totem.TotemPreview.getElementsToDraw(cf.avicia.avomod2.client.renderer.totem.TotemPreview.sampleLines())
+                cf.avicia.avomod2.client.renderer.totem.TotemPreview.getElementsToDraw(cf.avicia.avomod2.client.renderer.totem.TotemPreview.sampleLines()),
+                cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.getElementsToDraw("§fNext: §bScared Eye §7· §e230m §f↗")
         );
         Screens.getButtons(this).add(new ResetLocationsButton( this.width / 2 - 50, this.height - 30, 100, 20, "Reset to Defaults", this));
         Screens.getButtons(this).add(new RegularButtonWidget(10, 10, 50, 20, Text.of("Configs"), button -> AvoMod2Client.screenToRender = new ConfigsGui()));
