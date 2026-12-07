@@ -27,6 +27,7 @@ public class ConfigsHandler {
             new ConfigToggle("War", "Custom Attack Timers Display", "Enabled", "attacksMenu"),
             new ConfigToggle("War", "Green Beacon at Soonest War", "Enabled", "greenBeacon"),
             new ConfigToggle("War", "Outline at Soonest War", "Enabled", "outlineSoonestWarTerr"),
+            new ConfigToggle("War", "Territory border style", "Grid", "territoryBorderStyle", "Grid", "Cage", "Wall"),
             new ConfigToggle("War", "Highlight floor in territory outlines (may reduce FPS)", "Disabled", "highlightFloor"),
             new ConfigToggle("War", "Announce Territory Defense in Chat", "Enabled", "terrDefenseInChat"),
             new ConfigToggle("War", "Display War Info (dps, tower ehp, etc.)", "Enabled", "dpsInWars"),

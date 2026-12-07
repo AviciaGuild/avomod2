@@ -63,7 +63,6 @@ public class TerritoryOutlineRenderer {
             return;
         }
         if (MinecraftClient.getInstance().player != null && TerritoryData.territoryData != null) {
-            Camera camera = context.gameRenderer().getCamera();
             Vec3d playerPos = MinecraftClient.getInstance().player.getEntityPos();
             int xPos = MinecraftClient.getInstance().player.getBlockPos().getX();
             int yPos = MinecraftClient.getInstance().player.getBlockPos().getY();
@@ -98,20 +97,7 @@ public class TerritoryOutlineRenderer {
                     continue;
                 }
 
-                int cageColor = new Color(inTerr ? 0 : 255, inTerr ? 255 : 0, 0).getRGB();
-                for (int level = yPos / 4 - 20; level < yPos / 4 + 20; level++) {
-                    GizmoDrawing.box(new Box(startX, 4 * level, startZ, endX, 4 * level, endZ), DrawStyle.stroked(cageColor, 2));
-                }
-                // Vertical lines every 8 blocks along the edges, so the cage reads as a grid.
-                double gridBottom = 4 * (yPos / 4 - 20), gridTop = 4 * (yPos / 4 + 19);
-                for (int x = startX; x <= endX; x += 8) {
-                    GizmoDrawing.line(new Vec3d(x, gridBottom, startZ), new Vec3d(x, gridTop, startZ), cageColor, 2);
-                    GizmoDrawing.line(new Vec3d(x, gridBottom, endZ), new Vec3d(x, gridTop, endZ), cageColor, 2);
-                }
-                for (int z = startZ; z <= endZ; z += 8) {
-                    GizmoDrawing.line(new Vec3d(startX, gridBottom, z), new Vec3d(startX, gridTop, z), cageColor, 2);
-                    GizmoDrawing.line(new Vec3d(endX, gridBottom, z), new Vec3d(endX, gridTop, z), cageColor, 2);
-                }
+                drawBorder(ConfigsHandler.getConfig("territoryBorderStyle"), startX, startZ, endX, endZ, yPos, inTerr);
 
                 if (!ConfigsHandler.getConfigBoolean("highlightFloor")) {
                     continue;
@@ -246,6 +232,50 @@ public class TerritoryOutlineRenderer {
 
             }
         }
+    }
+
+    /**
+     * Draws a territory's border in the chosen style, green when you are inside it and red otherwise:
+     * "Cage" = horizontal rings every 4 blocks around your height, "Grid" (default) = the cage plus vertical lines every
+     * 8 blocks, "Wall" = translucent walls without lines from the bottom of the world to build height.
+     */
+    private static void drawBorder(String style, int startX, int startZ, int endX, int endZ, int yPos, boolean inTerr) {
+        int rgb = inTerr ? 0x00FF00 : 0xFF0000;
+        if ("Wall".equals(style)) {
+            ClientWorld world = MinecraftClient.getInstance().world;
+            if (world == null) return;
+            // Faint: up close you look through two or more walls reaching build height, which tints the whole sky.
+            int color = 0x2C000000 | rgb;
+            double bottom = world.getBottomY(), top = world.getTopYInclusive() + 1;
+            wall(new Vec3d(startX, bottom, startZ), new Vec3d(endX, top, startZ), color);
+            wall(new Vec3d(startX, bottom, endZ), new Vec3d(endX, top, endZ), color);
+            wall(new Vec3d(startX, bottom, startZ), new Vec3d(startX, top, endZ), color);
+            wall(new Vec3d(endX, bottom, startZ), new Vec3d(endX, top, endZ), color);
+            return;
+        }
+        int cageColor = 0xFF000000 | rgb;
+        for (int level = yPos / 4 - 20; level < yPos / 4 + 20; level++) {
+            GizmoDrawing.box(new Box(startX, 4 * level, startZ, endX, 4 * level, endZ), DrawStyle.stroked(cageColor, 2));
+        }
+        if ("Cage".equals(style)) return;
+        // Grid: vertical lines every 8 blocks along the edges as well.
+        double gridBottom = 4 * (yPos / 4 - 20), gridTop = 4 * (yPos / 4 + 19);
+        for (int x = startX; x <= endX; x += 8) {
+            GizmoDrawing.line(new Vec3d(x, gridBottom, startZ), new Vec3d(x, gridTop, startZ), cageColor, 2);
+            GizmoDrawing.line(new Vec3d(x, gridBottom, endZ), new Vec3d(x, gridTop, endZ), cageColor, 2);
+        }
+        for (int z = startZ; z <= endZ; z += 8) {
+            GizmoDrawing.line(new Vec3d(startX, gridBottom, z), new Vec3d(startX, gridTop, z), cageColor, 2);
+            GizmoDrawing.line(new Vec3d(endX, gridBottom, z), new Vec3d(endX, gridTop, z), cageColor, 2);
+        }
+    }
+
+    /** One vertical translucent wall between two opposite corners, visible from both sides. */
+    private static void wall(Vec3d from, Vec3d to, int color) {
+        Vec3d a = new Vec3d(from.x, from.y, from.z), b = new Vec3d(to.x, from.y, to.z);
+        Vec3d c = new Vec3d(to.x, to.y, to.z), d = new Vec3d(from.x, to.y, from.z);
+        GizmoDrawing.quad(a, b, c, d, DrawStyle.filled(color));
+        GizmoDrawing.quad(d, c, b, a, DrawStyle.filled(color));
     }
 
     public static void renderText(DrawContext drawContext) {

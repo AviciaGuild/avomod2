@@ -17,7 +17,8 @@ public class ConfigsButton extends ButtonWidget {
 
     public ConfigsButton(int x, int y, int width, String[] choices, String defaultValue) {
         super(x, y, width, 20, net.minecraft.text.Text.of(defaultValue), (input) -> {}, DEFAULT_NARRATION_SUPPLIER);
-        this.currentIndex = Arrays.asList(choices).indexOf(defaultValue);
+        // A saved value that is no longer a choice (renamed or removed) falls back to the first one.
+        this.currentIndex = Math.max(0, Arrays.asList(choices).indexOf(defaultValue));
         this.choices = choices;
     }
 
@@ -44,7 +45,7 @@ public class ConfigsButton extends ButtonWidget {
         drawContext.fill(getX() + width - 1, getY(), getX() + width, getY() + 20, 0xFFFFFFFF);
         drawContext.fill(getX(), getY(), getX() + 1, getY() + 20, 0xFFFFFFFF);
         drawContext.fill(getX(), getY() + 19, getX() + width, getY() + 20, 0xFFFFFFFF);
-        int color = 0xFF8888;
+        int color = choices[currentIndex].equals("Disabled") ? 0xFF8888 : 0x88CCFF; // other choices (styles) get a neutral blue
         if (choices[currentIndex].equals("Enabled")) color = 0x88FF88;
         if (choices[currentIndex].equals("Edit")) color = 0xFFFF00;
 
