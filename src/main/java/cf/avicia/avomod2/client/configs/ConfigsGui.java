@@ -321,7 +321,7 @@ public class ConfigsGui extends Screen {
             configPlacement = totalSections.get(config.configsCategory).size();
         }
         if (config instanceof ConfigToggle) {
-            String[] choices = new String[]{"Enabled", "Disabled"};
+            String[] choices = ((ConfigToggle) config).choices;
             if (config.defaultValue.equals("Edit")) {
                 choices = new String[]{"Edit"};
             }

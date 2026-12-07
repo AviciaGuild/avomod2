@@ -351,6 +351,42 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 if (previewSummary == null || !previewSummary.contains("Muddy Zombie")) throw new AssertionError("preview should count Muddy Zombie: " + previewSummary);
                 ctx.runOnClient(c -> cf.avicia.avomod2.client.renderer.totem.TotemPreview.toggle());
 
+                ctx.runOnClient(c -> c.inGameHud.getChatHud().clear(false));
+                // Territory border styles, from outside and inside a made-up territory in front of the player.
+                int[] here = ctx.computeOnClient(c -> new int[]{c.player.getBlockX(), c.player.getBlockZ()});
+                ctx.runOnClient(c -> {
+                    var territories = new com.google.gson.JsonObject();
+                    var location = new com.google.gson.JsonObject();
+                    location.add("start", new com.google.gson.Gson().toJsonTree(new int[]{here[0] - 30, here[1] + 12}));
+                    location.add("end", new com.google.gson.Gson().toJsonTree(new int[]{here[0] + 30, here[1] + 72}));
+                    var territory = new com.google.gson.JsonObject();
+                    territory.add("location", location);
+                    territories.add("Test Territory", territory);
+                    cf.avicia.avomod2.utils.TerritoryData.territoryData = territories;
+                    setShowOutline(true);
+                });
+                for (String style : List.of("Grid", "Cage", "Wall")) {
+                    ctx.runOnClient(c -> cf.avicia.avomod2.client.configs.ConfigsHandler.configs.addProperty("territoryBorderStyle", style));
+                    sp.getServer().runCommand("tp @a " + here[0] + " ~ " + here[1] + " 0 0");
+                    ctx.waitTicks(10);
+                    ctx.runOnClient(c -> drawShapesForScreenshot(c, () -> cf.avicia.avomod2.client.renderer.TerritoryOutlineRenderer.renderOutline(null)));
+                    ctx.waitTicks(1);
+                    ctx.takeScreenshot("17-border-" + style.toLowerCase() + "-outside");
+                ctx.waitTicks(30); // let the 1 s screenshot shapes expire
+                    sp.getServer().runCommand("tp @a " + here[0] + " ~ " + (here[1] + 42) + " 0 0");
+                    ctx.waitTicks(10);
+                    ctx.runOnClient(c -> drawShapesForScreenshot(c, () -> cf.avicia.avomod2.client.renderer.TerritoryOutlineRenderer.renderOutline(null)));
+                    ctx.waitTicks(1);
+                    ctx.takeScreenshot("17-border-" + style.toLowerCase() + "-inside");
+                ctx.waitTicks(30); // let the 1 s screenshot shapes expire
+                }
+                ctx.runOnClient(c -> {
+                    setShowOutline(false);
+                    cf.avicia.avomod2.client.configs.ConfigsHandler.configs.addProperty("territoryBorderStyle", "Grid");
+                });
+                sp.getServer().runCommand("tp @a " + here[0] + " ~ " + here[1] + " 0 0");
+                ctx.waitTicks(10);
+
                 // Arriving at the beacon clears it.
                 ctx.runOnClient(c -> {
                     var p = c.player.getBlockPos();
@@ -414,6 +450,34 @@ public class AvoModClientGameTest implements FabricClientGameTest {
     }
 
     /** The run dir is kept between runs (item cache), so remove screenshots from previous runs. */
+    /**
+     * Gizmos submitted from the world render events every frame don't show in gametest screenshots (gizmos drawn
+     * directly with a lifespan do). For screenshots, run the drawing code once more here with a 1 s lifespan (wait 25+ ticks before the next scene).
+     */
+    private static void drawShapesForScreenshot(MinecraftClient c, Runnable draw) {
+        try {
+            var field = net.minecraft.client.render.WorldRenderer.class.getDeclaredField("gizmoCollector");
+            field.setAccessible(true);
+            var target = (net.minecraft.world.debug.gizmo.GizmoCollector) field.get(c.worldRenderer);
+            net.minecraft.world.debug.gizmo.GizmoCollector withLifespan = gizmo -> target.collect(gizmo).withLifespan(1000);
+            try (var scope = net.minecraft.world.debug.gizmo.GizmoDrawing.using(withLifespan)) {
+                draw.run();
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static void setShowOutline(boolean on) {
+        try {
+            var field = cf.avicia.avomod2.client.renderer.TerritoryOutlineRenderer.class.getDeclaredField("showOutline");
+            field.setAccessible(true);
+            field.setBoolean(null, on);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     private void clearOldScreenshots(ClientGameTestContext ctx) {
         Path dir = ctx.computeOnClient(c -> c.runDirectory.toPath().resolve("screenshots"));
         if (!Files.isDirectory(dir)) return;
