@@ -16,7 +16,6 @@ import cf.avicia.avomod2.utils.Coordinates;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ConfirmLinkScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.MutableText;
@@ -130,8 +129,6 @@ public class ObtainingInfoScreen extends Screen {
             Text trailing = Text.empty();
             if (c != null && c.size() >= 3 && Math.abs(c.get(0)) < 99999) {
                 trailing = distanceSuffix(List.of(c));
-                links.add(coordsLink(List.of(c), wynnItem.dropMeta.name));
-                links.add(mapLink(List.of(c)));
                 links.add(beaconLink(List.of(c), wynnItem.dropMeta.name));
             }
             sources.add(new Row(text, false, links, trailing));
@@ -151,9 +148,8 @@ public class ObtainingInfoScreen extends Screen {
                 Text trailing = Text.empty();
                 if (!spots.isEmpty()) {
                     trailing = distanceSuffix(spots);
-                    links.add(coordsLink(spots, mob.name));
-                    links.add(mapLink(spots));
-                    links.add(beaconLink(spots, mob.name));
+                    // Spots also covers "beacon to the nearest spot" (its strongest beam is the nearest one); coordinates
+                    // and the web map are in the chat message it sends.
                     links.add(spotsLink(spots.stream().map(sp -> toSpot(sp).withMob(mob.name)).toList(), mob.name));
                     links.add(totemLink(spots, mob.name));
                 }
@@ -205,7 +201,7 @@ public class ObtainingInfoScreen extends Screen {
                     MutableText text = Text.literal(nodes.size() + " " + nodeName + " nodes").withColor(TEXT_COLOR);
                     if (level > 0) text.append(Text.literal("  Lv. " + level).withColor(LABEL_COLOR));
                     String title = nodeName + " node";
-                    nodeRows.add(new Row(text, false, List.of(coordsLink(spots, nodeName + " nodes"), mapLink(spots), beaconLink(spots, title)), distanceSuffix(spots)));
+                    nodeRows.add(new Row(text, false, List.of(beaconLink(spots, title)), distanceSuffix(spots)));
                     // Some resources exist for several professions (Dernic: all four, Molten: mining and fishing). The API
                     // labels all their nodes the same, so the list mixes e.g. Dernic ores and trees.
                     java.util.Set<String> shared = ItemsDataHandler.items == null ? java.util.Set.of()
@@ -286,29 +282,25 @@ public class ObtainingInfoScreen extends Screen {
         return Text.literal("  " + LocationNames.formatDistance(distance)).withColor(DISTANCE_COLOR);
     }
 
-    private Link mapLink(List<List<Integer>> spots) {
+    /** A clickable "[Map]" for chat that opens the web map with the (at most 50) nearest spots marked. */
+    private static Text mapChatLink(List<List<Integer>> spots) {
         // At most the 50 nearest spots, so the link stays a sane length (some resources have thousands of nodes).
         List<List<Integer>> sorted = new ArrayList<>(spots);
         sorted.sort(java.util.Comparator.comparingDouble(ObtainingInfoScreen::distanceTo));
         String coords = sorted.stream().limit(50).map(s -> s.get(0) + "," + s.get(1) + "," + s.get(2)).collect(Collectors.joining(","));
-        return new Link("Map", () -> {
-            try {
-                ConfirmLinkScreen.open(this, new URI("https://map.wynncraft.com/?coords=" + coords));
-            } catch (Exception ignored) {
-            }
-        });
+        try {
+            URI uri = new URI("https://map.wynncraft.com/?coords=" + coords);
+            return Text.literal("[Map]").styled(style -> style.withColor(Formatting.GREEN).withClickEvent(new net.minecraft.text.ClickEvent.OpenUrl(uri)));
+        } catch (Exception e) {
+            return Text.empty();
+        }
     }
 
-    /** Prints every spot in chat, nearest first: "x, y, z" (clickable for Wynntils users), radius and distance. */
-    private Link coordsLink(List<List<Integer>> spots, String name) {
-        return new Link("Coords", () -> {
-            List<List<Integer>> sorted = new ArrayList<>(spots);
-            sorted.sort(java.util.Comparator.comparingDouble(ObtainingInfoScreen::distanceTo));
-            chat(Text.literal(name).withColor(TEXT_COLOR).append(Text.literal(sorted.size() == 1 ? ":" : " (" + sorted.size() + " spots, nearest first):").withColor(LABEL_COLOR)));
-            int shown = Math.min(sorted.size(), 10);
-            for (int i = 0; i < shown; i++) chat(Text.literal("  ").append(describe(sorted.get(i))));
-            if (sorted.size() > shown) chat(Text.literal("  … and " + (sorted.size() - shown) + " more (see Map)").withColor(LABEL_COLOR));
-        });
+    /** Lists up to 5 more spots after the first one in chat, nearest first: "x, y, z" (clickable for Wynntils users). */
+    private static void chatMoreSpots(List<List<Integer>> sorted) {
+        int shown = Math.min(sorted.size(), 6);
+        for (int i = 1; i < shown; i++) chat(Text.literal("  ").append(describe(sorted.get(i))));
+        if (sorted.size() > shown) chat(Text.literal("  … and " + (sorted.size() - shown) + " more (see [Map])").withColor(LABEL_COLOR));
     }
 
     /**
@@ -324,8 +316,11 @@ public class ObtainingInfoScreen extends Screen {
             } else {
                 List<Integer> spot = nearest(spots);
                 BeaconManager.setItemBeacon(new Coordinates(spot.get(0), spot.get(1), spot.get(2)), title, spot.size() > 3 ? spot.get(3) : 0);
-                chat(Text.literal("Beacon set: ").withColor(LABEL_COLOR).append(Text.literal(title + "  ").withColor(TEXT_COLOR))
-                        .append(describe(spot)).append(Text.literal("  ")).append(BeaconCommand.clearLink("/am beacon clear")));
+                MutableText message = Text.literal("Beacon set: ").withColor(LABEL_COLOR).append(Text.literal(title + "  ").withColor(TEXT_COLOR))
+                        .append(describe(spot));
+                if (spots.size() > 1) message.append(Text.literal("  nearest of " + spots.size()).withColor(LABEL_COLOR));
+                chat(message.append(Text.literal("  ")).append(mapChatLink(spots)).append(Text.literal(" "))
+                        .append(BeaconCommand.clearLink("/am beacon clear")));
             }
             clearAndInit();
         });
@@ -360,6 +355,13 @@ public class ObtainingInfoScreen extends Screen {
                 chat(Text.literal("Spawn spots cleared").withColor(LABEL_COLOR));
             } else {
                 SpawnSpots.start(spots, name);
+                // The coordinates, nearest first, and the web map (these used to be their own links).
+                List<List<Integer>> sorted = spots.stream()
+                        .map(s -> List.of((int) Math.floor(s.x()), (int) Math.round(Double.isNaN(s.y()) ? 0 : s.y()), (int) Math.floor(s.z()), (int) Math.round(s.radius())))
+                        .sorted(java.util.Comparator.comparingDouble(ObtainingInfoScreen::distanceTo)).toList();
+                chat(Text.literal("Nearest: ").withColor(LABEL_COLOR).append(describe(sorted.getFirst()))
+                        .append(Text.literal("  ")).append(mapChatLink(sorted)));
+                chatMoreSpots(sorted);
             }
             clearAndInit();
         });
