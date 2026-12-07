@@ -387,6 +387,81 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 sp.getServer().runCommand("tp @a " + here[0] + " ~ " + here[1] + " 0 0");
                 ctx.waitTicks(10);
 
+                // Spawn spots: three near (ground circles), five far (beams), some checked a while ago. Spot 1 gets a stone
+                // roof 10 blocks up, like a cave: its label should float on the roof with "↓ 10 blocks down".
+                int[] base = ctx.computeOnClient(c -> new int[]{c.player.getBlockX(), c.player.getBlockY(), c.player.getBlockZ()});
+                sp.getServer().runCommand("fill " + (base[0] - 15 - 11) + " " + (base[1] + 9) + " " + (base[2] + 40 - 11) + " "
+                        + (base[0] - 15 + 11) + " " + (base[1] + 9) + " " + (base[2] + 40 + 11) + " minecraft:stone");
+                ctx.waitTicks(10);
+                ctx.runOnClient(c -> {
+                    double px = c.player.getX(), pz = c.player.getZ();
+                    double[][] spots = {{0, 25, 6}, {-15, 40, 10}, {18, 55, 4}, {60, 200, 10}, {-120, 300, 10}, {250, 450, 10}, {-30, 600, 10}, {200, -300, 10}};
+                    var list = new java.util.ArrayList<cf.avicia.avomod2.client.renderer.totem.TotemPlanner.Spot>();
+                    for (double[] s : spots) list.add(new cf.avicia.avomod2.client.renderer.totem.TotemPlanner.Spot(px + s[0], c.player.getY(), pz + s[1], s[2]).withMob("Test Mob"));
+                    cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.start(list, "Test Mob");
+                    cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.setTracking(true); // rare-mob mode
+                    long now = System.currentTimeMillis();
+                    long[] checked = spawnSpotsCheckedAt();
+                    checked[1] = now - 60_000;      // grey
+                    checked[2] = now - 3 * 60_000;  // yellow
+                    checked[4] = now - 7 * 60_000;  // orange
+                });
+                ctx.waitTicks(20);
+                ctx.runOnClient(c -> drawShapesForScreenshot(c, () -> cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.render(null)));
+                ctx.waitTicks(1);
+                ctx.takeScreenshot("18-spawn-spots");
+                ctx.waitTicks(30); // let the 1 s screenshot shapes expire
+                // From above, to see the circles on the ground.
+                ctx.runOnClient(c -> { c.player.setPitch(12); c.inGameHud.getChatHud().clear(false); });
+                ctx.waitTicks(2);
+                ctx.runOnClient(c -> drawShapesForScreenshot(c, () -> cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.render(null)));
+                ctx.waitTicks(1);
+                ctx.takeScreenshot("18a-spawn-spots-ground");
+                ctx.waitTicks(30); // let the 1 s screenshot shapes expire
+                ctx.runOnClient(c -> c.player.setPitch(0));
+                ctx.setScreen(() -> new net.minecraft.client.gui.screen.ChatScreen("", false));
+                ctx.waitTicks(5);
+                ctx.takeScreenshot("18b-spawn-spots-chat");
+                ctx.setScreen(() -> null);
+                ctx.runOnClient(c -> cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.clear());
+
+                // A real mob's spawn spots (Scared Eye, drops Retinal Membrane): from ~300 blocks away (beams), then
+                // flying above the middle of the spots, looking in each direction (areas on the ground).
+                double[] centre = ctx.computeOnClient(c -> {
+                    var item = cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler.items.get("Retinal Membrane");
+                    var mob = item.droppedBy.stream().filter(m -> "Scared Eye".equals(m.name)).findFirst().orElseThrow();
+                    var list = mob.coords.stream().filter(s -> s != null && s.size() >= 3).distinct()
+                            .map(s -> new cf.avicia.avomod2.client.renderer.totem.TotemPlanner.Spot(s.get(0), s.get(1), s.get(2), s.size() > 3 ? s.get(3) : 0).withMob(mob.name))
+                            .toList();
+                    double cx = list.stream().mapToDouble(cf.avicia.avomod2.client.renderer.totem.TotemPlanner.Spot::x).average().orElse(0);
+                    double cz = list.stream().mapToDouble(cf.avicia.avomod2.client.renderer.totem.TotemPlanner.Spot::z).average().orElse(0);
+                    double spread = list.stream().mapToDouble(s -> Math.hypot(s.x() - cx, s.z() - cz)).max().orElse(0);
+                    log("Scared Eye: " + list.size() + " spots around " + Math.round(cx) + ", " + Math.round(cz) + ", up to " + Math.round(spread) + " blocks from the middle");
+                    cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.start(list, mob.name);
+                    return new double[]{cx, cz};
+                });
+                sp.getServer().runCommand("gamemode creative @a");
+                sp.getServer().runCommand("tp @a " + (int) centre[0] + " -55 " + (int) (centre[1] - 300) + " 0 -5");
+                ctx.waitFor(c -> c.world.isChunkLoaded((int) centre[0] >> 4, ((int) centre[1] - 300) >> 4), 400);
+                ctx.waitTicks(40);
+                ctx.runOnClient(c -> c.inGameHud.getChatHud().clear(false));
+                ctx.waitTicks(2);
+                ctx.takeScreenshot("19-real-spots-from-afar");
+                // South of the group, looking north (yaw 180): on the ground 60 blocks away, then 25 blocks up, 45 away.
+                String[][] views = {{"ground-60m", "-60", "60", "8"}, {"raised-45m", "-35", "45", "30"}};
+                for (String[] v : views) {
+                    sp.getServer().runCommand("tp @a " + (int) centre[0] + " " + v[1] + " " + (int) (centre[1] + Integer.parseInt(v[2])) + " 180 " + v[3]);
+                    ctx.waitFor(c -> c.world.isChunkLoaded((int) centre[0] >> 4, (int) centre[1] >> 4), 400);
+                    ctx.runOnClient(c -> { c.player.getAbilities().flying = true; c.player.setVelocity(0, 0, 0); c.inGameHud.getChatHud().clear(false); });
+                    ctx.waitTicks(40);
+                    ctx.runOnClient(c -> drawShapesForScreenshot(c, () -> cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.render(null)));
+                    ctx.waitTicks(1);
+                    ctx.takeScreenshot("19-real-spots-" + v[0]);
+                    ctx.waitTicks(30); // let the 1 s screenshot shapes expire
+                }
+                ctx.runOnClient(c -> { cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.clear(); c.player.getAbilities().flying = false; });
+                sp.getServer().runCommand("gamemode survival @a");
+
                 // Arriving at the beacon clears it.
                 ctx.runOnClient(c -> {
                     var p = c.player.getBlockPos();
@@ -473,6 +548,16 @@ public class AvoModClientGameTest implements FabricClientGameTest {
             var field = cf.avicia.avomod2.client.renderer.TerritoryOutlineRenderer.class.getDeclaredField("showOutline");
             field.setAccessible(true);
             field.setBoolean(null, on);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static long[] spawnSpotsCheckedAt() {
+        try {
+            var field = cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.class.getDeclaredField("checkedAt");
+            field.setAccessible(true);
+            return (long[]) field.get(null);
         } catch (ReflectiveOperationException e) {
             throw new RuntimeException(e);
         }

@@ -24,6 +24,7 @@ public class LocationsHandler {
         put("bombBellTracker", "1,0.25,false");
         put("territoryName", "1,0.75,false");
         put("totemPreview", "0,0.35,true");
+        put("spawnSpotsNext", "0.42,0.56,true");
     }};
 
     public static void initializeLocations() {

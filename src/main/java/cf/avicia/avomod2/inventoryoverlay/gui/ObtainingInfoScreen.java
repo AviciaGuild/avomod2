@@ -1,6 +1,7 @@
 package cf.avicia.avomod2.inventoryoverlay.gui;
 
 import cf.avicia.avomod2.client.commands.subcommands.BeaconCommand;
+import cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots;
 import cf.avicia.avomod2.client.renderer.totem.TotemHighlight;
 import cf.avicia.avomod2.client.renderer.totem.TotemPlanner;
 import cf.avicia.avomod2.inventoryoverlay.item.DroppedBy;
@@ -153,6 +154,7 @@ public class ObtainingInfoScreen extends Screen {
                     links.add(coordsLink(spots, mob.name));
                     links.add(mapLink(spots));
                     links.add(beaconLink(spots, mob.name));
+                    links.add(spotsLink(spots.stream().map(sp -> toSpot(sp).withMob(mob.name)).toList(), mob.name));
                     links.add(totemLink(spots, mob.name));
                 }
                 mobs.add(new Row(text, false, links, trailing));
@@ -173,7 +175,7 @@ public class ObtainingInfoScreen extends Screen {
         if (mobsWithSpots > 1) {
             String title = wynnItem.name != null ? wynnItem.name : wynnItem.internalName;
             boolean active = TotemHighlight.isActiveFor(title);
-            mobs.addFirst(new Row(Text.literal("All " + mobsWithSpots + " mobs together").withColor(TEXT_COLOR), false, List.of(new Link(active ? "Clear totem" : "Totem", () -> {
+            mobs.addFirst(new Row(Text.literal("All " + mobsWithSpots + " mobs together").withColor(TEXT_COLOR), false, List.of(spotsLink(allMobSpots, title), new Link(active ? "Clear totem" : "Totem", () -> {
                 if (TotemHighlight.isActiveFor(title)) {
                     BeaconManager.clearItemBeacon();
                     chat(Text.literal("Totem spot cleared").withColor(LABEL_COLOR));
@@ -344,6 +346,27 @@ public class ObtainingInfoScreen extends Screen {
             }
             clearAndInit();
         });
+    }
+
+    /**
+     * Shows all spawn spots in the world (beams from afar, areas up close), e.g. to find a mob or check a rare mob's
+     * spots one by one; see {@link SpawnSpots}.
+     */
+    private Link spotsLink(List<TotemPlanner.Spot> spots, String name) {
+        boolean active = SpawnSpots.isActiveFor(name);
+        return new Link(active ? "Clear spots" : "Spots", () -> {
+            if (SpawnSpots.isActiveFor(name)) {
+                SpawnSpots.clear();
+                chat(Text.literal("Spawn spots cleared").withColor(LABEL_COLOR));
+            } else {
+                SpawnSpots.start(spots, name);
+            }
+            clearAndInit();
+        });
+    }
+
+    private static TotemPlanner.Spot toSpot(List<Integer> s) {
+        return new TotemPlanner.Spot(s.get(0), s.get(1), s.get(2), s.size() > 3 ? s.get(3) : 0);
     }
 
     /** "869, 123, -616  within 10 blocks  in Thesead  245m away" */

@@ -282,7 +282,7 @@ public final class TotemHighlight {
      * there is one (the API is probably right, e.g. a cave floor), otherwise the surface (the API's height is often
      * wrong: the Muddy Zombie spot says y=16, its mobs spawn on the surface at ~55).
      */
-    static double spotLevel(ClientWorld world, TotemPlanner.Spot spot) {
+    public static double spotLevel(ClientWorld world, TotemPlanner.Spot spot) {
         double level = countingLevel(world, spot);
         return Double.isNaN(level) ? SurfaceHeights.topSurfaceY(world, (int) Math.floor(spot.x()), (int) Math.floor(spot.z())) : level;
     }
@@ -346,7 +346,7 @@ public final class TotemHighlight {
      * A circle that follows the terrain at the given level. Heights are smoothed so a single tree trunk, fence or
      * wall top doesn't make the line spike up, while real slopes and steps are still followed.
      */
-    static void circle(ClientWorld world, double cx, double cz, double r, int segments, int color, float width, double ref, int reach) {
+    public static void circle(ClientWorld world, double cx, double cz, double r, int segments, int color, float width, double ref, int reach) {
         double[] heights = new double[segments];
         for (int i = 0; i < segments; i++) {
             double a = 2 * Math.PI * i / segments;
@@ -386,7 +386,7 @@ public final class TotemHighlight {
         return out;
     }
 
-    static void label(WorldRenderContext ctx, double x, double y, double z, List<Text> lines, boolean grow) {
+    public static void label(WorldRenderContext ctx, double x, double y, double z, List<Text> lines, boolean grow) {
         MinecraftClient client = MinecraftClient.getInstance();
         Camera camera = ctx.gameRenderer().getCamera();
         if (ctx.commandQueue() == null) return;

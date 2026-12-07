@@ -79,12 +79,14 @@ public class AvoMod2Client implements ClientModInitializer {
         WorldRenderEvents.BEFORE_ENTITIES.register(context -> {
             BeaconManager.onWorldRender(context);
             TotemHighlight.renderLabel(context);
+            cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.renderBeamsAndLabels(context);
             cf.avicia.avomod2.client.renderer.totem.TotemPreview.renderLabels(context);
         });
         WorldRenderEvents.AFTER_ENTITIES.register(context -> {
             WarTracker.afterEntityRender();
             TerritoryOutlineRenderer.renderOutline(context);
             TotemHighlight.render(context);
+            cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.render(context);
             cf.avicia.avomod2.client.renderer.totem.TotemPreview.render(context);
         });
 
@@ -95,6 +97,7 @@ public class AvoMod2Client implements ClientModInitializer {
             cf.avicia.avomod2.client.renderer.totem.TotemTracker.onTick();
             cf.avicia.avomod2.client.renderer.totem.TotemPreview.onTick();
             TotemHighlight.onTick();
+            cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.onTick();
             GuildBankKeybind.onTick();
             GhostsKeybind.onTick();
             TerritoryMenuKeybind.onTick();

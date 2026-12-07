@@ -41,6 +41,12 @@ public class BeaconCommand {
                     .append(Text.literal("  ")).append(clearLink("/am totem clear")));
             any = true;
         }
+        if (cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.isActive()) {
+            send(context, Text.literal("Spawn spots: ").formatted(Formatting.AQUA)
+                    .append(Text.literal(cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.title()).formatted(Formatting.WHITE))
+                    .append(Text.literal("  ")).append(clearLink("/am spots clear")));
+            any = true;
+        }
         if (BeaconManager.compassLocation != null) {
             send(context, line("Compass", Formatting.BLUE, BeaconManager.compassTerritory, BeaconManager.compassLocation, "/am beacon clearcompass"));
             any = true;
