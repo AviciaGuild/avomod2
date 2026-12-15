@@ -2,23 +2,23 @@ package cf.avicia.avomod2.client.customevents;
 
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.util.ActionResult;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
 
 public interface InventoryMouseClickedCallback {
     Event<InventoryMouseClickedCallback> EVENT = EventFactory.createArrayBacked(InventoryMouseClickedCallback.class,
             (listeners) -> (mouseX, mouseY, button, clickedSlot, screenHandler) -> {
                 for (InventoryMouseClickedCallback listener : listeners) {
-                    ActionResult result = listener.mouseClicked(mouseX, mouseY, button, clickedSlot, screenHandler);
+                    InteractionResult result = listener.mouseClicked(mouseX, mouseY, button, clickedSlot, screenHandler);
 
-                    if(result != ActionResult.PASS) {
+                    if(result != InteractionResult.PASS) {
                         return result;
                     }
                 }
 
-                return ActionResult.PASS;
+                return InteractionResult.PASS;
             });
 
-    ActionResult mouseClicked(double mouseX, double mouseY, int button, Slot clickedSlot, ScreenHandler screenHandler);
+    InteractionResult mouseClicked(double mouseX, double mouseY, int button, Slot clickedSlot, AbstractContainerMenu screenHandler);
 }

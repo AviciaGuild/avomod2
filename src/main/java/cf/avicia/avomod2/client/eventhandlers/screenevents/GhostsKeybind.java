@@ -2,12 +2,11 @@ package cf.avicia.avomod2.client.eventhandlers.screenevents;
 
 import cf.avicia.avomod2.client.AvoMod2Client;
 import cf.avicia.avomod2.utils.WynnChat;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.impl.client.keybinding.KeyBindingRegistryImpl;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.text.Text;
-
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -18,25 +17,25 @@ import java.util.regex.Pattern;
  */
 public class GhostsKeybind {
     private static final Pattern GHOST_LIMIT = Pattern.compile("Your ghost limit was set to (\\w+)\\.");
-    private static KeyBinding keyBinding;
+    private static KeyMapping keyBinding;
     /** Last known ghost limit as Wynncraft reported it (e.g. "all", "none", "medium"), or null if unknown. */
     private static String ghostLimit = null;
 
     public static void init() {
-        keyBinding = new KeyBinding("Toggle ghosts (all/none)", InputUtil.UNKNOWN_KEY.getCode(), AvoMod2Client.avomodCategory);
+        keyBinding = new KeyMapping("Toggle ghosts (all/none)", InputConstants.UNKNOWN.getValue(), AvoMod2Client.avomodCategory);
         KeyBindingRegistryImpl.registerKeyBinding(keyBinding);
     }
 
     public static void onTick() {
-        if (MinecraftClient.getInstance().getNetworkHandler() == null) return;
-        while (keyBinding.wasPressed()) {
+        if (Minecraft.getInstance().getConnection() == null) return;
+        while (keyBinding.consumeClick()) {
             // Anything other than "none" counts as showing ghosts, so the first press hides them.
             String next = "none".equals(ghostLimit) ? "all" : "none";
-            MinecraftClient.getInstance().getNetworkHandler().sendChatCommand("toggle ghosts " + next);
+            Minecraft.getInstance().getConnection().sendCommand("toggle ghosts " + next);
         }
     }
 
-    public static void onMessage(Text message) {
+    public static void onMessage(Component message) {
         String limit = parseGhostLimit(WynnChat.clean(message));
         if (limit != null) ghostLimit = limit;
     }

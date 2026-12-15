@@ -3,7 +3,7 @@ package cf.avicia.avomod2.client.configs;
 import cf.avicia.avomod2.core.CustomFile;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public class ConfigsHandler {
 
@@ -69,7 +69,7 @@ public class ConfigsHandler {
     }
 
     public static String getConfigPath(String name) {
-        return String.format("avomod/%s/%s.json", MinecraftClient.getInstance().getSession().getUuidOrNull().toString().replaceAll("-", ""), name);
+        return String.format("avomod/%s/%s.json", Minecraft.getInstance().getUser().getProfileId().toString().replaceAll("-", ""), name);
     }
 
     public static String getConfig(String configKey) {
@@ -90,8 +90,8 @@ public class ConfigsHandler {
         configsJson.addProperty(configsKey, newValue);
 
         if (configsKey.equals("autoStream") && newValue.equals("Disabled")) {
-            if (MinecraftClient.getInstance().getNetworkHandler() != null) {
-                MinecraftClient.getInstance().getNetworkHandler().sendChatCommand("stream");
+            if (Minecraft.getInstance().getConnection() != null) {
+                Minecraft.getInstance().getConnection().sendCommand("stream");
             }
         }
 

@@ -4,17 +4,16 @@ import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.client.eventhandlers.chatevents.AutoSkipDialogue;
 import cf.avicia.avomod2.client.eventhandlers.hudevents.attacktimermenu.AttackTimerMenu;
 import cf.avicia.avomod2.client.renderer.TerritoryOutlineRenderer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.boss.BossBar;
-import net.minecraft.util.ActionResult;
-
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.InteractionResult;
 
 public class TriggerHudEvents {
-    public static void onRender(DrawContext drawContext) {
-        if (ConfigsHandler.getConfigBoolean("disableAll") || !MinecraftClient.isHudEnabled()) return;
+    public static void onRender(GuiGraphics drawContext) {
+        if (ConfigsHandler.getConfigBoolean("disableAll") || !Minecraft.renderNames()) return;
         WorldInfoOnTab.render(drawContext);
         AttackTimerMenu.render(drawContext);
         WarTracker.render(drawContext);
@@ -27,19 +26,19 @@ public class TriggerHudEvents {
         cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.renderHud(drawContext);
     }
 
-    public static ActionResult onBossBarRender(DrawContext drawContext, int x, int y, BossBar bossBar) {
-        if (ConfigsHandler.getConfigBoolean("disableAll")) return ActionResult.SUCCESS;
-        List<ActionResult> actionResults = new ArrayList<>();
+    public static InteractionResult onBossBarRender(GuiGraphics drawContext, int x, int y, BossEvent bossBar) {
+        if (ConfigsHandler.getConfigBoolean("disableAll")) return InteractionResult.SUCCESS;
+        List<InteractionResult> actionResults = new ArrayList<>();
 
         actionResults.add(AutoStream.onRenderBossBar(drawContext, x, y, bossBar));
         actionResults.add(ReadableMobHealth.onRenderBossBar(drawContext, x, y, bossBar));
         actionResults.add(WarDPS.onRenderBossBar(drawContext, x, y, bossBar));
         actionResults.add(WarTracker.onRenderBossBar(bossBar));
 
-        if (actionResults.contains(ActionResult.FAIL)) {
-            return ActionResult.FAIL;
+        if (actionResults.contains(InteractionResult.FAIL)) {
+            return InteractionResult.FAIL;
         } else {
-            return ActionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         }
     }
 }

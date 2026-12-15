@@ -6,8 +6,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.text.Text;
-
+import net.minecraft.network.chat.Component;
 import java.util.Date;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.getString;
@@ -44,6 +43,6 @@ public class WarsCommand {
             plural = "s";
         }
         String outputMessage = String.format("§aYou have done §6 %s §bwar%s since §6 %s \n§dOnly wars done with avomod active are counted.", wars, plural, new Date(since));
-        CommandFeedback.send(context, Text.literal(outputMessage));
+        CommandFeedback.send(context, Component.literal(outputMessage));
     }
 }

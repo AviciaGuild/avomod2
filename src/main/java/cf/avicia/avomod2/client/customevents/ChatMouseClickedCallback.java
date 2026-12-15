@@ -2,21 +2,21 @@ package cf.avicia.avomod2.client.customevents;
 
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
-import net.minecraft.util.ActionResult;
+import net.minecraft.world.InteractionResult;
 
 public interface ChatMouseClickedCallback {
     Event<ChatMouseClickedCallback> EVENT = EventFactory.createArrayBacked(ChatMouseClickedCallback.class,
             (listeners) -> (mouseX, mouseY) -> {
                 for (ChatMouseClickedCallback listener : listeners) {
-                    ActionResult result = listener.mouseClicked(mouseX, mouseY);
+                    InteractionResult result = listener.mouseClicked(mouseX, mouseY);
 
-                    if(result != ActionResult.PASS) {
+                    if(result != InteractionResult.PASS) {
                         return result;
                     }
                 }
 
-                return ActionResult.PASS;
+                return InteractionResult.PASS;
             });
 
-    ActionResult mouseClicked(double mouseX, double mouseY);
+    InteractionResult mouseClicked(double mouseX, double mouseY);
 }

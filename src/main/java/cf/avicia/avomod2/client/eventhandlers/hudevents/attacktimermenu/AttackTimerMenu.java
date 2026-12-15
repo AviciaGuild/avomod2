@@ -7,23 +7,23 @@ import cf.avicia.avomod2.client.locationselements.Element;
 import cf.avicia.avomod2.client.locationselements.ElementGroup;
 import cf.avicia.avomod2.client.locationselements.RectangleElement;
 import cf.avicia.avomod2.client.locationselements.TextElement;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.scoreboard.Scoreboard;
-import net.minecraft.scoreboard.ScoreboardEntry;
-import net.minecraft.scoreboard.ScoreboardObjective;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
 import org.jetbrains.annotations.NotNull;
 import oshi.util.tuples.Pair;
 
 import java.awt.*;
 import java.text.SimpleDateFormat;
 import java.util.*;
-import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerScoreEntry;
+import net.minecraft.world.scores.Scoreboard;
+import java.util.List;
 
 public class AttackTimerMenu {
 
@@ -31,7 +31,7 @@ public class AttackTimerMenu {
     public static final HashMap<String, Pair<String, Long>> savedDefenses = new HashMap<>();
     public static final HashMap<String, ChatDefenseInfo> chatDefenses = new HashMap<>();
 
-    public static void render(DrawContext drawContext) {
+    public static void render(GuiGraphics drawContext) {
         if (!ConfigsHandler.getConfigBoolean("attacksMenu")) return;
         ElementGroup elementsToDraw = getElementsToDraw(getUpcomingAttacks(), false);
         if (elementsToDraw != null) {
@@ -40,9 +40,9 @@ public class AttackTimerMenu {
     }
 
     public static ElementGroup getElementsToDraw(List<String> upcomingAttacks, boolean sample) {
-        if (MinecraftClient.getInstance().player == null || MinecraftClient.getInstance().world == null) return null;
+        if (Minecraft.getInstance().player == null || Minecraft.getInstance().level == null) return null;
         List<Element> elementsList = new ArrayList<>();
-        TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+        Font textRenderer = Minecraft.getInstance().font;
 //        upcomingAttacks.addAll(Arrays.asList("13:47 Otherwordly Monolith", "5:23 Detlas", "9:52 Guild Hall"));
 
         if (upcomingAttacks.isEmpty()) {
@@ -106,8 +106,8 @@ public class AttackTimerMenu {
             }
         }
 
-        int xPos = MinecraftClient.getInstance().player.getBlockPos().getX();
-        int zPos = MinecraftClient.getInstance().player.getBlockPos().getZ();
+        int xPos = Minecraft.getInstance().player.blockPosition().getX();
+        int zPos = Minecraft.getInstance().player.blockPosition().getZ();
         String currentTerritory = TerritoryData.territoryAtCoordinates(new Pair<>(xPos, zPos));
 
         final int rectangleHeight = 12;
@@ -131,7 +131,7 @@ public class AttackTimerMenu {
 
                 String message = getAttackString(attack, savedDefense.getA(), currentTerritory, chatDefenses.get(attack.getB()));
 
-                int rectangleWidth = textRenderer.getWidth(message) + 4;
+                int rectangleWidth = textRenderer.width(message) + 4;
                 float startX = LocationsHandler.getStartX("attacksMenu", rectangleWidth, scale);
 
                 elementsList.add(new RectangleElement(startX, startY, rectangleWidth, rectangleHeight, new Color(100, 100, 100, 100)));
@@ -176,7 +176,7 @@ public class AttackTimerMenu {
         return terrDefense;
     }
 
-    public static ActionResult mouseClicked(double mouseX, double mouseY) {
+    public static InteractionResult mouseClicked(double mouseX, double mouseY) {
         if (ConfigsHandler.getConfigBoolean("disableAll") || !ConfigsHandler.getConfigBoolean("attacksMenu"))
             return null;
         for (Map.Entry<String, ScreenCoordinates> attackCoordinate : attackCoordinates.entrySet()) {
@@ -185,29 +185,29 @@ public class AttackTimerMenu {
                 BeaconManager.compassLocation = territoryLocation;
 
                 if (BeaconManager.compassLocation != null) {
-                    MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(Utils.makeMessageThatRunsCommand("A blue beacon beam has been created in " + attackCoordinate.getKey() + " at (§3§n" + territoryLocation.x() + ", " + territoryLocation.z() + "§f)", String.format("/compass %s %s", territoryLocation.x(), territoryLocation.z())));
+                    Minecraft.getInstance().gui.getChat().addMessage(Utils.makeMessageThatRunsCommand("A blue beacon beam has been created in " + attackCoordinate.getKey() + " at (§3§n" + territoryLocation.x() + ", " + territoryLocation.z() + "§f)", String.format("/compass %s %s", territoryLocation.x(), territoryLocation.z())));
                     BeaconManager.compassTerritory = attackCoordinate.getKey();
                 } else {
-                    MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(Text.of("Not a correct territory name (probably too long for the scoreboard)"));
+                    Minecraft.getInstance().gui.getChat().addMessage(Component.nullToEmpty("Not a correct territory name (probably too long for the scoreboard)"));
                 }
             }
         }
 
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
     private static List<String> getUpcomingAttacks() {
-        if (MinecraftClient.getInstance().player == null || MinecraftClient.getInstance().world == null)
+        if (Minecraft.getInstance().player == null || Minecraft.getInstance().level == null)
             return new ArrayList<>();
 
-        Scoreboard scoreboard = MinecraftClient.getInstance().world.getScoreboard();
+        Scoreboard scoreboard = Minecraft.getInstance().level.getScoreboard();
         Pattern attackTimerPattern = Pattern.compile("§b- \\d\\d:\\d\\d §3.*", Pattern.CASE_INSENSITIVE);
 
         List<String> upcomingAttacks = new ArrayList<>();
-        for (ScoreboardObjective score : scoreboard.getObjectives()) {
-            for (ScoreboardEntry allPlayerScore : scoreboard.getScoreboardEntries(score)) {
-                if (attackTimerPattern.matcher(allPlayerScore.name().getString()).find()) {
-                    upcomingAttacks.add(Utils.getUnformattedString(allPlayerScore.name().getString()).substring(2));
+        for (Objective score : scoreboard.getObjectives()) {
+            for (PlayerScoreEntry allPlayerScore : scoreboard.listPlayerScores(score)) {
+                if (attackTimerPattern.matcher(allPlayerScore.ownerName().getString()).find()) {
+                    upcomingAttacks.add(Utils.getUnformattedString(allPlayerScore.ownerName().getString()).substring(2));
                 }
             }
             break;

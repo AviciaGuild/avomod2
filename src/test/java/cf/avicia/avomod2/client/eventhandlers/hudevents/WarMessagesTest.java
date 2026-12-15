@@ -1,16 +1,16 @@
 package cf.avicia.avomod2.client.eventhandlers.hudevents;
 
 import cf.avicia.avomod2.testutil.Fixtures;
-import net.minecraft.text.Text;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
+import net.minecraft.network.chat.Component;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class WarMessagesTest {
-    private static Map<String, Text> chat;
+    private static Map<String, Component> chat;
 
     @BeforeAll
     static void load() {
@@ -24,7 +24,7 @@ class WarMessagesTest {
 
     @Test
     void detectsLegacyTextPrefix() {
-        assertTrue(WarMessages.isWarCountdown(Text.literal("§c[WAR] The war battle will start in 25 seconds.")));
+        assertTrue(WarMessages.isWarCountdown(Component.literal("§c[WAR] The war battle will start in 25 seconds.")));
     }
 
     @Test

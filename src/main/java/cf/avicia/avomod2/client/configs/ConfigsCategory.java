@@ -1,15 +1,14 @@
 package cf.avicia.avomod2.client.configs;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.input.AbstractInput;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Style;
-
 import java.awt.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 
-public class ConfigsCategory extends ButtonWidget {
+public class ConfigsCategory extends Button {
     public String title;
     public boolean enabled;
     public boolean hasSearchItem;
@@ -18,7 +17,7 @@ public class ConfigsCategory extends ButtonWidget {
     private final ConfigsGui configsGui;
 
     public ConfigsCategory(int x, int y, String title, ConfigsGui configsGui) {
-        super(x, y, 100, 20, net.minecraft.text.Text.of(title), (widget) -> {}, DEFAULT_NARRATION_SUPPLIER);
+        super(x, y, 100, 20, net.minecraft.network.chat.Component.nullToEmpty(title), (widget) -> {}, DEFAULT_NARRATION);
         this.title = title;
         this.x = x;
         this.y = y;
@@ -28,18 +27,18 @@ public class ConfigsCategory extends ButtonWidget {
     }
 
     @Override
-    public void onPress(AbstractInput input) {
+    public void onPress(InputWithModifiers input) {
         configsGui.setCategory(title);
     }
 
 
     @Override
-    protected void drawIcon(DrawContext drawContext, int mouseX, int mouseY, float delta) {
+    protected void renderContents(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
         int color = 0xBBBBBB;
 
         if (hasSearchItem) {
-            int width = MinecraftClient.getInstance().textRenderer.getWidth(title);
-            drawContext.drawHorizontalLine(x + 48 - width / 2, x + 52 + width / 2, y + 16, Color.WHITE.getRGB());
+            int width = Minecraft.getInstance().font.width(title);
+            drawContext.hLine(x + 48 - width / 2, x + 52 + width / 2, y + 16, Color.WHITE.getRGB());
 
             color = 0xFFFFFF;
         }
@@ -53,8 +52,8 @@ public class ConfigsCategory extends ButtonWidget {
             color = 0xFFFFFF;
         }
 
-        MutableText text = net.minecraft.text.Text.literal(title);
+        MutableComponent text = net.minecraft.network.chat.Component.literal(title);
         text.setStyle(Style.EMPTY.withColor(color));
-        this.drawTextWithMargin(drawContext.getTextConsumer(), text, 0);
+        this.renderScrollingStringOverContents(drawContext.textRenderer(), text, 0);
     }
 }

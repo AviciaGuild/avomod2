@@ -2,18 +2,18 @@ package cf.avicia.avomod2.client.eventhandlers.hudevents;
 
 import cf.avicia.avomod2.testutil.Fixtures;
 import cf.avicia.avomod2.utils.WynnChat;
-import net.minecraft.text.Text;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
+import net.minecraft.network.chat.Component;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Bomb bell messages as Wynncraft sent them in December 2026. */
 class BombBellTrackerTest {
-    private static Map<String, Text> chat;
+    private static Map<String, Component> chat;
 
     @BeforeAll
     static void load() {
@@ -43,7 +43,7 @@ class BombBellTrackerTest {
     @Test
     void bombTextTypedInGuildChatIsNotABomb() {
         // A guild message that happens to contain the bomb sentence must not be tracked.
-        Text typed = Text.empty().append(chat.get("guild_with_rank_pill")).append(Text.of(" Player1 has thrown a Loot Bomb on EU1"));
+        Component typed = Component.empty().append(chat.get("guild_with_rank_pill")).append(Component.nullToEmpty(" Player1 has thrown a Loot Bomb on EU1"));
         assertNull(BombBellTracker.parse(typed));
     }
 }

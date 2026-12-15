@@ -9,13 +9,12 @@ import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ProfileComponent;
-import net.minecraft.item.ItemStack;
-
 import java.nio.charset.Charset;
 import java.util.Base64;
 import java.util.UUID;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ResolvableProfile;
 
 public final class SkinUtils {
     public static void setPlayerHeadFromUUID(ItemStack itemStack, String uuid) {
@@ -39,7 +38,7 @@ public final class SkinUtils {
         PropertyMap propertyMap = new PropertyMap(ImmutableListMultimap.of("textures", new Property("textures", textureString, null)));
         GameProfile gameProfile = new GameProfile(UUID.randomUUID(), "", propertyMap);
 
-        itemStack.set(DataComponentTypes.PROFILE, ProfileComponent.ofStatic(gameProfile));
+        itemStack.set(DataComponents.PROFILE, ResolvableProfile.createResolved(gameProfile));
     }
 
 }

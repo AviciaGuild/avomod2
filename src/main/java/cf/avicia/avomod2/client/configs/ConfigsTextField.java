@@ -1,29 +1,28 @@
 package cf.avicia.avomod2.client.configs;
 
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.Text;
-
 import java.awt.*;
 import java.util.regex.Pattern;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.network.chat.Component;
 
-public class ConfigsTextField extends TextFieldWidget {
+public class ConfigsTextField extends EditBox {
     public ConfigsSection configsSection;
     public String allowedInputs, finalValidation;
     public Color borderColor;
 
-    public ConfigsTextField(String allowedInputs, String finalValidation, TextRenderer textRenderer, int x, int y, int par5Width, int par6Height) {
-        super(textRenderer, x + 4, y + 4, par5Width, par6Height, Text.of(""));
+    public ConfigsTextField(String allowedInputs, String finalValidation, Font textRenderer, int x, int y, int par5Width, int par6Height) {
+        super(textRenderer, x + 4, y + 4, par5Width, par6Height, Component.nullToEmpty(""));
         this.allowedInputs = allowedInputs;
         this.finalValidation = finalValidation;
 
-        this.setDrawsBackground(false);
+        this.setBordered(false);
     }
 
     @Override
-    public void renderWidget(DrawContext drawContext, int mouseX, int mouseY, float delta) {
-        if (Pattern.matches(this.finalValidation, this.getText())) {
+    public void renderWidget(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
+        if (Pattern.matches(this.finalValidation, this.getValue())) {
             borderColor = new Color(0, 255, 0, 200);
         } else {
             borderColor = new Color(255, 0, 0, 200);
@@ -38,9 +37,9 @@ public class ConfigsTextField extends TextFieldWidget {
     }
 
     @Override
-    public void write(String text) {
+    public void insertText(String text) {
         if (text.length() == 0 || Pattern.matches(this.allowedInputs, text)) {
-            super.write(text);
+            super.insertText(text);
         }
     }
 

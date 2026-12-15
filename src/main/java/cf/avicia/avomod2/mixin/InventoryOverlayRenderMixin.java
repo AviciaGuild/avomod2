@@ -2,9 +2,9 @@ package cf.avicia.avomod2.mixin;
 
 import cf.avicia.avomod2.client.eventhandlers.hudevents.ProfessionHighlighter;
 import cf.avicia.avomod2.inventoryoverlay.gui.InventoryRenderer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -17,14 +17,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * after a tooltip lands on the tooltip's layer, so the overlay covered tooltips. Drawing here, before the held
  * cursor stack, keeps both the tooltip and a dragged item on top.
  */
-@Mixin(HandledScreen.class)
+@Mixin(AbstractContainerScreen.class)
 public abstract class InventoryOverlayRenderMixin {
-    @Inject(method = "render(Lnet/minecraft/client/gui/DrawContext;IIF)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/ingame/HandledScreen;renderCursorStack(Lnet/minecraft/client/gui/DrawContext;II)V"))
-    private void avomod$renderInventoryOverlay(DrawContext context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        ProfessionHighlighter.render((HandledScreen<?>) (Object) this, client, context);
-        InventoryRenderer.render((HandledScreen<?>) (Object) this, client, context,
-                client.getWindow().getScaledWidth(), client.getWindow().getScaledHeight());
+    @Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;IIF)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;renderCarriedItem(Lnet/minecraft/client/gui/GuiGraphics;II)V"))
+    private void avomod$renderInventoryOverlay(GuiGraphics context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
+        Minecraft client = Minecraft.getInstance();
+        ProfessionHighlighter.render((AbstractContainerScreen<?>) (Object) this, client, context);
+        InventoryRenderer.render((AbstractContainerScreen<?>) (Object) this, client, context,
+                client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight());
     }
 }

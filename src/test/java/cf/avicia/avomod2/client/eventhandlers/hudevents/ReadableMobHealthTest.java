@@ -4,12 +4,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
-import net.minecraft.text.Style;
-import net.minecraft.text.StyleSpriteSource;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextCodecs;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.Style;
+import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -29,8 +29,8 @@ class ReadableMobHealthTest {
 
     @BeforeAll
     static void load() throws Exception {
-        SharedConstants.createGameVersion();
-        Bootstrap.initialize();
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
         try (BufferedReader r = new BufferedReader(new InputStreamReader(Objects.requireNonNull(
                 ReadableMobHealthTest.class.getResourceAsStream("/bossbar/wynncraft-bossbars-2026-12.jsonl")), StandardCharsets.UTF_8))) {
             String line;
@@ -41,21 +41,21 @@ class ReadableMobHealthTest {
         }
     }
 
-    private static Text bar(String name) {
-        return TextCodecs.CODEC.parse(JsonOps.INSTANCE, Objects.requireNonNull(FIXTURES.get(name), name)).getOrThrow();
+    private static Component bar(String name) {
+        return ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, Objects.requireNonNull(FIXTURES.get(name), name)).getOrThrow();
     }
 
-    private static String fontOf(Text text, String glyph) {
-        return text.visit((style, s) -> s.contains(glyph) && style.getFont() instanceof StyleSpriteSource.Font f
+    private static String fontOf(Component text, String glyph) {
+        return text.visit((style, s) -> s.contains(glyph) && style.getFont() instanceof FontDescription.Resource f
                 ? Optional.of(f.id().toString()) : Optional.<String>empty(), Style.EMPTY).orElse(null);
     }
 
     @Test
     void mobHealthIsShortenedAndIconsKeepTheirFont() {
-        Text original = bar("mob_infantry_1536");
+        Component original = bar("mob_infantry_1536");
         assertEquals("minecraft:common", fontOf(original, ""));
 
-        Text shortened = ReadableMobHealth.shortenHealth(original);
+        Component shortened = ReadableMobHealth.shortenHealth(original);
         assertTrue(shortened.getString().contains("1.5K§4❤"), shortened.getString());
         assertFalse(shortened.getString().contains("1536"));
         // The Dam/Def icons are custom-font glyphs; the old implementation flattened them to plain text.
@@ -66,7 +66,7 @@ class ReadableMobHealthTest {
 
     @Test
     void alreadyShortHealthIsLeftAlone() {
-        Text bar = bar("mob_citizen_864k");
+        Component bar = bar("mob_citizen_864k");
         assertSame(bar, ReadableMobHealth.shortenHealth(bar));
     }
 
@@ -74,7 +74,7 @@ class ReadableMobHealthTest {
     void bombBarWithDigitsInThePlayerNameIsLeftAlone() {
         JsonElement json = FIXTURES.get("bomb_chest_loot").deepCopy();
         String withDigits = json.toString().replace("Player7", "xipp2001");
-        Text bar = TextCodecs.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(withDigits)).getOrThrow();
+        Component bar = ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(withDigits)).getOrThrow();
         assertTrue(bar.getString().contains("xipp2001"));
         assertSame(bar, ReadableMobHealth.shortenHealth(bar), "old implementation turned this into xipp2.0K");
     }
@@ -82,7 +82,7 @@ class ReadableMobHealthTest {
     @Test
     void otherBarsAreLeftAlone() {
         for (String name : new String[]{"bomb_chest_loot", "level_xp", "area_banner_caritat"}) {
-            Text bar = bar(name);
+            Component bar = bar(name);
             assertSame(bar, ReadableMobHealth.shortenHealth(bar), name);
         }
     }

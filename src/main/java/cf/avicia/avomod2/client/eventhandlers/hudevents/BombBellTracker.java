@@ -9,17 +9,16 @@ import cf.avicia.avomod2.client.locationselements.TextElement;
 import cf.avicia.avomod2.utils.MessageType;
 import cf.avicia.avomod2.utils.ScreenCoordinates;
 import cf.avicia.avomod2.utils.Utils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-
 import java.awt.*;
 import java.util.*;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
+import java.util.List;
 
 public class BombBellTracker {
     private static final HashMap<String, ScreenCoordinates> bombBellCoordinates = new HashMap<>();
@@ -41,7 +40,7 @@ public class BombBellTracker {
             int secondsLeft = (int) timeLeft % 60;
             String message = String.format("%s Bomb on %s - %02dm %02ds", storedBomb.getBombType().getBombName(), storedBomb.getWorld(), minutesLeft, secondsLeft);
 
-            int rectangleWidth = MinecraftClient.getInstance().textRenderer.getWidth(message) + 4;
+            int rectangleWidth = Minecraft.getInstance().font.width(message) + 4;
             float x = LocationsHandler.getStartX("bombBellTracker", rectangleWidth, scale);
 
             elementsList.add(new RectangleElement(x, y.get(), rectangleWidth, rectangleHeight, new Color(100, 100, 100, 100)));
@@ -65,12 +64,12 @@ public class BombBellTracker {
                 bombData.getBombType().equals(bomb.getBombType()));
     }
 
-    public static void render(DrawContext drawContext) {
+    public static void render(GuiGraphics drawContext) {
         if (!ConfigsHandler.getConfigBoolean("bombBellTracker")) return;
         getElementsToDraw(storedBombs).draw(drawContext);
     }
 
-    public static Text onMessage(Text message) {
+    public static Component onMessage(Component message) {
         if (!ConfigsHandler.getConfigBoolean("bombBellTracker")) return message;
         BombData bombData = parse(message);
         if (bombData != null && !isDuplicateBomb(bombData)) {
@@ -82,7 +81,7 @@ public class BombBellTracker {
     private static final Pattern BOMB_PATTERN = Pattern.compile(".+ has thrown an? (?<bombName>.+) Bomb on (?<world>.{2}\\d+)");
 
     /** The bomb announced in a bomb bell chat message, or null if it isn't one (or the bomb type is unknown). */
-    static BombData parse(Text message) {
+    static BombData parse(Component message) {
         if (Utils.getMessageType(message) != MessageType.BOMB_BELL) return null;
         Matcher matcher = BOMB_PATTERN.matcher(Utils.getChatMessageWithOnlyMessage(message));
         if (!matcher.find()) return null;
@@ -90,17 +89,17 @@ public class BombBellTracker {
         return bombType == null ? null : new BombData(matcher.group("world"), bombType);
     }
 
-    public static ActionResult mouseClicked(double mouseX, double mouseY) {
+    public static InteractionResult mouseClicked(double mouseX, double mouseY) {
         if (ConfigsHandler.getConfigBoolean("disableAll") || !ConfigsHandler.getConfigBoolean("bombBellTracker")
-                || !ConfigsHandler.getConfigBoolean("bombBellSwitchWorld")) return ActionResult.SUCCESS;
+                || !ConfigsHandler.getConfigBoolean("bombBellSwitchWorld")) return InteractionResult.SUCCESS;
         for (Map.Entry<String, ScreenCoordinates> bombBellCoordinate : bombBellCoordinates.entrySet()) {
             if (bombBellCoordinate.getValue().mouseIn((int) mouseX, (int) mouseY)) {
-                if (MinecraftClient.getInstance().getNetworkHandler() != null) {
-                    MinecraftClient.getInstance().getNetworkHandler().sendChatCommand("switch " + bombBellCoordinate.getKey());
+                if (Minecraft.getInstance().getConnection() != null) {
+                    Minecraft.getInstance().getConnection().sendCommand("switch " + bombBellCoordinate.getKey());
                 }
             }
         }
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
         enum BombType {

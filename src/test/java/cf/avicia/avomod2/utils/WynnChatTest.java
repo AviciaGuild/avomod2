@@ -4,10 +4,10 @@ import cf.avicia.avomod2.client.eventhandlers.chatevents.FilterMessages;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextCodecs;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,18 +26,18 @@ import static org.junit.jupiter.api.Assertions.*;
  * PlayerN / RealNameN) checked against the chat parser.
  */
 class WynnChatTest {
-    private static final Map<String, Text> FIXTURES = new HashMap<>();
+    private static final Map<String, Component> FIXTURES = new HashMap<>();
 
     @BeforeAll
     static void loadFixtures() throws Exception {
-        SharedConstants.createGameVersion();
-        Bootstrap.initialize();
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
         try (BufferedReader r = new BufferedReader(new InputStreamReader(Objects.requireNonNull(
                 WynnChatTest.class.getResourceAsStream("/chat/wynncraft-chat-2026-12.jsonl")), StandardCharsets.UTF_8))) {
             String line;
             while ((line = r.readLine()) != null) {
                 JsonObject obj = JsonParser.parseString(line).getAsJsonObject();
-                Text text = TextCodecs.CODEC.parse(JsonOps.INSTANCE, obj.get("json")).getOrThrow();
+                Component text = ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, obj.get("json")).getOrThrow();
                 FIXTURES.put(obj.get("name").getAsString(), text);
             }
         }
@@ -48,7 +48,7 @@ class WynnChatTest {
         WynnChat.resetChannelTracking();
     }
 
-    private static Text fx(String name) {
+    private static Component fx(String name) {
         return Objects.requireNonNull(FIXTURES.get(name), "missing fixture " + name);
     }
 
@@ -120,9 +120,9 @@ class WynnChatTest {
 
     @Test
     void duplicateCounterAndTimestampAreIgnored() {
-        Text stacked = Text.empty().append(fx("party_continuation_short")).append(Text.of(" §7(4)"));
+        Component stacked = Component.empty().append(fx("party_continuation_short")).append(Component.nullToEmpty(" §7(4)"));
         assertEquals("Player1: 3", WynnChat.clean(stacked));
-        Text timestamped = Text.empty().append(Text.of("§8[§712:34§8]§r ")).append(fx("party_continuation_short"));
+        Component timestamped = Component.empty().append(Component.nullToEmpty("§8[§712:34§8]§r ")).append(fx("party_continuation_short"));
         assertEquals("Player1: 3", WynnChat.clean(timestamped));
     }
 
@@ -167,9 +167,9 @@ class WynnChatTest {
         assertEquals("Player1 deposited 1x Vaward to the Guild Bank (Everyone)", WynnChat.clean(fx("guild_bank_deposit")));
         // Ordinary guild chat is never filtered, even when it mentions the bank.
         assertFalse(FilterMessages.isGuildBankMessage(fx("guild_with_rank_pill")));
-        Text typed = Text.empty().append(Text.literal("\uDAFF\uDFFC\uE006\uDAFF\uDFFF\uE002\uDAFF\uDFFE")
-                        .styled(st -> st.withFont(new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("minecraft", "chat/prefix")))))
-                .append(Text.of(" Player1: deposited 1x Vaward to the Guild Bank"));
+        Component typed = Component.empty().append(Component.literal("\uDAFF\uDFFC\uE006\uDAFF\uDFFF\uE002\uDAFF\uDFFE")
+                        .withStyle(st -> st.withFont(new net.minecraft.network.chat.FontDescription.Resource(net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft", "chat/prefix")))))
+                .append(Component.nullToEmpty(" Player1: deposited 1x Vaward to the Guild Bank"));
         assertEquals(MessageType.GUILD, Utils.getMessageType(typed));
         assertFalse(FilterMessages.isGuildBankMessage(typed));
     }

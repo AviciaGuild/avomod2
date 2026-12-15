@@ -3,14 +3,13 @@ package cf.avicia.avomod2.core;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.stream.JsonReader;
-import net.minecraft.client.MinecraftClient;
-
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import net.minecraft.client.Minecraft;
 
 public class CustomFile extends File {
     public CustomFile(String child) {
-        this(MinecraftClient.getInstance().runDirectory, child);
+        this(Minecraft.getInstance().gameDirectory, child);
     }
 
     public CustomFile(File parent, String child) {

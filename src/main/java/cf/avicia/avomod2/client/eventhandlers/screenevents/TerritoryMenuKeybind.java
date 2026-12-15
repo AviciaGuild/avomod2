@@ -3,55 +3,55 @@ package cf.avicia.avomod2.client.eventhandlers.screenevents;
 import cf.avicia.avomod2.client.AvoMod2Client;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.utils.Utils;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.impl.client.keybinding.KeyBindingRegistryImpl;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
 
 public class TerritoryMenuKeybind {
     private static boolean openingTerritoryMenu;
-    private static KeyBinding keyBinding;
+    private static KeyMapping keyBinding;
 
     private static long lastKeybindPress = System.currentTimeMillis();
 
     public static void init() {
-        keyBinding = new KeyBinding("Keybind to open territory menu", InputUtil.GLFW_KEY_I, AvoMod2Client.avomodCategory);
+        keyBinding = new KeyMapping("Keybind to open territory menu", InputConstants.KEY_I, AvoMod2Client.avomodCategory);
         KeyBindingRegistryImpl.registerKeyBinding(keyBinding);
     }
 
     public static void onTick() {
-        if (MinecraftClient.getInstance().player == null) return;
+        if (Minecraft.getInstance().player == null) return;
         // Stop trying to open the territory menu after 2 seconds
         if (openingTerritoryMenu && System.currentTimeMillis() - lastKeybindPress > 2000) {
             openingTerritoryMenu = false;
         }
         // wasPressed fires once per key press; isPressed is true every tick while held and sent the command repeatedly.
-        while (keyBinding.wasPressed()) {
+        while (keyBinding.consumeClick()) {
             lastKeybindPress = System.currentTimeMillis();
-            if (MinecraftClient.getInstance().getNetworkHandler() != null) {
-                MinecraftClient.getInstance().getNetworkHandler().sendChatCommand("gu manage");
+            if (Minecraft.getInstance().getConnection() != null) {
+                Minecraft.getInstance().getConnection().sendCommand("gu manage");
                 openingTerritoryMenu = true;
             }
         }
     }
 
-    public static void afterRender(MinecraftClient client, Screen screen, Screen screen1) {
+    public static void afterRender(Minecraft client, Screen screen, Screen screen1) {
         if (ConfigsHandler.getConfigBoolean("disableAll") || client.player == null || screen == null) return;
-        if (!(screen1 instanceof GenericContainerScreen) || !openingTerritoryMenu || !screen1.getTitle().getString().contains(": Manage"))
+        if (!(screen1 instanceof ContainerScreen) || !openingTerritoryMenu || !screen1.getTitle().getString().contains(": Manage"))
             return;
-        ScreenHandler screenHandler = client.player.currentScreenHandler;
-        ItemStack territoryMenuItem = screenHandler.slots.get(14).getStack();
-        if (!territoryMenuItem.getName().getString().contains("Territories")) return;
+        AbstractContainerMenu screenHandler = client.player.containerMenu;
+        ItemStack territoryMenuItem = screenHandler.slots.get(14).getItem();
+        if (!territoryMenuItem.getHoverName().getString().contains("Territories")) return;
         Utils.sendClickPacket(
                 screenHandler,
                 (short) 14,
                 (byte) 0,
-                SlotActionType.PICKUP,
+                ClickType.PICKUP,
                 territoryMenuItem
         );
         openingTerritoryMenu = false;

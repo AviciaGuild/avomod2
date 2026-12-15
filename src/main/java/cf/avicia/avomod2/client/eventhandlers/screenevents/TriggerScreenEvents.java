@@ -5,30 +5,30 @@ import cf.avicia.avomod2.client.emotes.UnlockedEmotesDetector;
 import cf.avicia.avomod2.client.eventhandlers.hudevents.ProfessionHighlighter;
 import cf.avicia.avomod2.inventoryoverlay.gui.InventoryRenderer;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 
 public class TriggerScreenEvents {
 
-    public static void afterInit(MinecraftClient client, Screen screen, int scaledWidth, int scaledHeight) {
-        if (screen instanceof GenericContainerScreen) {
+    public static void afterInit(Minecraft client, Screen screen, int scaledWidth, int scaledHeight) {
+        if (screen instanceof ContainerScreen) {
             ProfessionHighlighter.addProfessionButton(screen, scaledWidth, scaledHeight);
             EmotesMenuButton.addEmotesButton(screen, scaledWidth, scaledHeight);
         }
-        if (screen instanceof HandledScreen<?>) {
+        if (screen instanceof AbstractContainerScreen<?>) {
             InventoryRenderer.init(screen, scaledWidth, scaledHeight);
         }
         ScreenEvents.beforeRender(screen).register((screen1, drawContext, mouseX, mouseY, tickDelta) -> TriggerScreenEvents.beforeRender(client, screen, scaledWidth, scaledHeight, screen1, drawContext, mouseX, mouseY));
         ScreenEvents.afterRender(screen).register((screen1, drawContext, mouseX, mouseY, tickDelta) -> TriggerScreenEvents.afterRender(client, screen, scaledWidth, scaledHeight, screen1, drawContext, mouseX, mouseY));
     }
 
-    public static void beforeRender(MinecraftClient client, Screen screen, int scaledWidth, int scaledHeight, Screen screen1, DrawContext drawContext, int mouseX, int mouseY) {
+    public static void beforeRender(Minecraft client, Screen screen, int scaledWidth, int scaledHeight, Screen screen1, GuiGraphics drawContext, int mouseX, int mouseY) {
         AttackedTerritoryDifficulty.beforeRender(client, screen, scaledWidth, scaledHeight, screen1, drawContext, mouseX, mouseY);
     }
-    public static void afterRender(MinecraftClient client, Screen screen, int scaledWidth, int scaledHeight, Screen screen1, DrawContext drawContext, int mouseX, int mouseY) {
+    public static void afterRender(Minecraft client, Screen screen, int scaledWidth, int scaledHeight, Screen screen1, GuiGraphics drawContext, int mouseX, int mouseY) {
         GuildBankKeybind.afterRender(client, screen, screen1);
         TerritoryMenuKeybind.afterRender(client, screen, screen1);
         UnlockedEmotesDetector.afterRender(client, screen, screen1);

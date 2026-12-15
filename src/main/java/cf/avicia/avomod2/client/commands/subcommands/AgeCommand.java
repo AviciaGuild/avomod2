@@ -6,7 +6,7 @@ import cf.avicia.avomod2.webrequests.aviciaapi.UpTimes;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
@@ -20,9 +20,9 @@ public class AgeCommand {
                             Thread thread = new Thread(() -> {
                                 UpTimes upTimes = new UpTimes();
                                 if (upTimes.isUp(world)) {
-                                    CommandFeedback.send(context, Text.literal("§6" + world + "§7 is §a" + Utils.getReadableTime(upTimes.getAge(world)) + "§7 old"));
+                                    CommandFeedback.send(context, Component.literal("§6" + world + "§7 is §a" + Utils.getReadableTime(upTimes.getAge(world)) + "§7 old"));
                                 } else {
-                                    CommandFeedback.send(context, Text.literal("§4" + world + "§c is not up"));
+                                    CommandFeedback.send(context, Component.literal("§4" + world + "§c is not up"));
                                 }
                             });
                             thread.start();

@@ -1,26 +1,26 @@
 package cf.avicia.avomod2.client.emotes;
 
 import cf.avicia.avomod2.client.AvoMod2Client;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.impl.client.keybinding.KeyBindingRegistryImpl;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 
 public class EmotesKeybind {
     private static boolean isHeld = false;
-    public static KeyBinding keyBinding;
+    public static KeyMapping keyBinding;
     public static void init() {
-        keyBinding = new KeyBinding("Open emotes menu", InputUtil.GLFW_KEY_V, AvoMod2Client.avomodCategory);
+        keyBinding = new KeyMapping("Open emotes menu", InputConstants.KEY_V, AvoMod2Client.avomodCategory);
         KeyBindingRegistryImpl.registerKeyBinding(keyBinding);
     }
 
     public static void onTick() {
-        if (keyBinding.isPressed()) {
+        if (keyBinding.isDown()) {
             if (!isHeld) {
                 isHeld = true;
                 AvoMod2Client.screenToRender = new EmotesGui(keyBinding);
             }
-        } else if (!(MinecraftClient.getInstance().currentScreen instanceof EmotesGui)) {
+        } else if (!(Minecraft.getInstance().screen instanceof EmotesGui)) {
             isHeld = false;
         }
     }

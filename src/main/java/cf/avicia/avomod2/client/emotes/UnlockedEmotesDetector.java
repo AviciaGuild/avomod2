@@ -5,20 +5,19 @@ import cf.avicia.avomod2.core.CustomFile;
 import cf.avicia.avomod2.utils.Utils;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.text.Text;
-
 import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 
 public class UnlockedEmotesDetector {
 
@@ -35,16 +34,16 @@ public class UnlockedEmotesDetector {
             return null;
         }
     }
-    public static void afterRender(MinecraftClient client, Screen screen, Screen screen1) {
+    public static void afterRender(Minecraft client, Screen screen, Screen screen1) {
         if (ConfigsHandler.getConfigBoolean("disableAll") || client.player == null || screen == null) return;
-        if (!(screen1 instanceof GenericContainerScreen) || !screen1.getTitle().getString().equals("\uDAFF\uDFF8\uE033\uDAFF\uDF80\uF016")) // Emotes in silly wynncraft text
+        if (!(screen1 instanceof ContainerScreen) || !screen1.getTitle().getString().equals("\uDAFF\uDFF8\uE033\uDAFF\uDF80\uF016")) // Emotes in silly wynncraft text
             return;
-        ScreenHandler screenHandler = client.player.currentScreenHandler;
+        AbstractContainerMenu screenHandler = client.player.containerMenu;
         for (Slot slot : screenHandler.slots) {
-            if (slot.getStack().isOf(Items.AIR) || slot.inventory.equals(client.player.getInventory())) {
+            if (slot.getItem().is(Items.AIR) || slot.container.equals(client.player.getInventory())) {
                 continue;
             }
-            String lore = Utils.getUnformattedString(String.join(" ", slot.getStack().getTooltip(Item.TooltipContext.DEFAULT, MinecraftClient.getInstance().player, TooltipType.ADVANCED).stream().map(Text::getString).toList()));
+            String lore = Utils.getUnformattedString(String.join(" ", slot.getItem().getTooltipLines(Item.TooltipContext.EMPTY, Minecraft.getInstance().player, TooltipFlag.ADVANCED).stream().map(Component::getString).toList()));
             String emoteName = extractEmoteName(lore);
             if (emoteName != null) {
                 detectedEmotes.add(emoteName);

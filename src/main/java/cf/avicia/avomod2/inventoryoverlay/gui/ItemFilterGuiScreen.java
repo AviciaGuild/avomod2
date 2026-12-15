@@ -4,19 +4,17 @@ import cf.avicia.avomod2.inventoryoverlay.util.Comparator;
 import cf.avicia.avomod2.inventoryoverlay.util.Filter;
 import cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.input.CharInput;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,11 +24,11 @@ public class ItemFilterGuiScreen extends Screen {
     private boolean itemFilterGuiPreviouslyOpened;
 
     private RegularButtonWidget backButton;
-    private ButtonWidget addFilterButton;
+    private Button addFilterButton;
     private final ArrayList<DropdownWidget> filterListOption;
     private final ArrayList<DropdownWidget> filterListValue;
-    private final ArrayList<ButtonWidget> filterListComparator;
-    private final ArrayList<TextFieldWidget> filterListConstant;
+    private final ArrayList<Button> filterListComparator;
+    private final ArrayList<EditBox> filterListConstant;
     private final ArrayList<RegularButtonWidget> filterListDelete;
 
     private final ArrayList<Filter> itemFilters = new ArrayList<>();
@@ -41,7 +39,7 @@ public class ItemFilterGuiScreen extends Screen {
 
 
     public ItemFilterGuiScreen() {
-        super(Text.empty());
+        super(Component.empty());
 
         filterListOption = new ArrayList<>();
         filterListValue = new ArrayList<>();
@@ -52,27 +50,27 @@ public class ItemFilterGuiScreen extends Screen {
 
     public void open(Screen previousScreen) {
         this.previousScreen = previousScreen;
-        MinecraftClient.getInstance().setScreen(this);
+        Minecraft.getInstance().setScreen(this);
         postInit();
     }
 
     public void postInit() {
-        backButton = new RegularButtonWidget(5, 5, 30, 20, Text.literal("Back"), Text.of("Go Back"), (button) -> close());
-        NumberTextFieldWidget levelMinField = new NumberTextFieldWidget(textRenderer, 115, 5, 30, 20, levelMin, integer -> levelMin = integer);
-        levelMinField.setTooltip(Tooltip.of(Text.of("Minimum")));
-        NumberTextFieldWidget levelMaxField = new NumberTextFieldWidget(textRenderer, 155, 5, 30, 20, levelMax, integer -> levelMax = integer);
-        levelMaxField.setTooltip(Tooltip.of(Text.of("Maximum")));
+        backButton = new RegularButtonWidget(5, 5, 30, 20, Component.literal("Back"), Component.nullToEmpty("Go Back"), (button) -> onClose());
+        NumberTextFieldWidget levelMinField = new NumberTextFieldWidget(font, 115, 5, 30, 20, levelMin, integer -> levelMin = integer);
+        levelMinField.setTooltip(Tooltip.create(Component.nullToEmpty("Minimum")));
+        NumberTextFieldWidget levelMaxField = new NumberTextFieldWidget(font, 155, 5, 30, 20, levelMax, integer -> levelMax = integer);
+        levelMaxField.setTooltip(Tooltip.create(Component.nullToEmpty("Maximum")));
         Screens.getButtons(this).add(levelMinField);
         Screens.getButtons(this).add(levelMaxField);
-        addFilterButton = ButtonWidget.builder(Text.literal("Add New Filter"), (button) -> {
+        addFilterButton = Button.builder(Component.literal("Add New Filter"), (button) -> {
             int index = filterListOption.size();
 
             Filter filter = new Filter();
             itemFilters.add(filter);
 
-            ButtonWidget comparator = ButtonWidget.builder(Text.literal("Matches"), b -> {
+            Button comparator = Button.builder(Component.literal("Matches"), b -> {
                 filter.incrementComparator();
-                b.setMessage(Text.literal(
+                b.setMessage(Component.literal(
                         switch (filter.comparator) {
                             case Comparator.EXISTS: yield "Matches";
                             case Comparator.NOT_EXISTS: yield "Excludes";
@@ -84,27 +82,27 @@ public class ItemFilterGuiScreen extends Screen {
                         }
                 ));
 
-            }).position(380, labelMenuHeight + 5 + index * 25).size(60, 20).tooltip(Tooltip.of(Text.literal("Click to cycle"))).build();
+            }).pos(380, labelMenuHeight + 5 + index * 25).size(60, 20).tooltip(Tooltip.create(Component.literal("Click to cycle"))).build();
 
-            DropdownWidget valueWidget = new DropdownWidget(textRenderer, 125, labelMenuHeight + 7 + index * 25, 250, Text.literal(""), "", List.of(), (v) -> {
+            DropdownWidget valueWidget = new DropdownWidget(font, 125, labelMenuHeight + 7 + index * 25, 250, Component.literal(""), "", List.of(), (v) -> {
                 filter.value = v;
             });
-            TextFieldWidget constant = new TextFieldWidget(textRenderer, 445, labelMenuHeight + 8 + index * 25, 50, 20, Text.literal(""));
-            constant.setText("0");
-            constant.setTooltip(Tooltip.of(Text.of("Compared to the raw value")));
-            constant.setChangedListener(c -> {
+            EditBox constant = new EditBox(font, 445, labelMenuHeight + 8 + index * 25, 50, 20, Component.literal(""));
+            constant.setValue("0");
+            constant.setTooltip(Tooltip.create(Component.nullToEmpty("Compared to the raw value")));
+            constant.setResponder(c -> {
                 try {
                     filter.constant = Integer.parseInt(c);
                 } catch (Exception ignored) {}
             });
-            DropdownWidget options = new DropdownWidget(textRenderer, 30, labelMenuHeight + 7 + index * 25, 90, Text.literal(""), "Select Sort Type", ItemsDataHandler.possibleFilters.keySet().stream().toList(), (v) -> {
+            DropdownWidget options = new DropdownWidget(font, 30, labelMenuHeight + 7 + index * 25, 90, Component.literal(""), "Select Sort Type", ItemsDataHandler.possibleFilters.keySet().stream().toList(), (v) -> {
                 filter.setOption(v);
                 valueWidget.setChoices(ItemsDataHandler.possibleFilters.get(v).stream().toList());
                 valueWidget.setDefaultText("Select " + v);
-                comparator.setMessage(Text.literal("Matches"));
+                comparator.setMessage(Component.literal("Matches"));
 
             });
-            RegularButtonWidget delete = new RegularButtonWidget(5, labelMenuHeight + 5 + index * 25, 20, 20, Text.literal("D"), Text.of("Delete"), b -> removeIndex = filterListOption.indexOf(options));
+            RegularButtonWidget delete = new RegularButtonWidget(5, labelMenuHeight + 5 + index * 25, 20, 20, Component.literal("D"), Component.nullToEmpty("Delete"), b -> removeIndex = filterListOption.indexOf(options));
 
             filterListOption.add(options);
             filterListValue.add(valueWidget);
@@ -113,7 +111,7 @@ public class ItemFilterGuiScreen extends Screen {
             filterListDelete.add(delete);
 
             updateFilterListPositions();
-        }).position(5, labelMenuHeight + 5 + filterListOption.size() * 25).size(80, 20).build();
+        }).pos(5, labelMenuHeight + 5 + filterListOption.size() * 25).size(80, 20).build();
         itemFilterGuiPreviouslyOpened = true;
     }
 
@@ -148,7 +146,7 @@ public class ItemFilterGuiScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
 //        this.renderBackground(context, mouseX, mouseY, delta);
 
@@ -168,11 +166,11 @@ public class ItemFilterGuiScreen extends Screen {
             if (!filterListOption.get(filterListValue.indexOf(v)).getLastChoice().isEmpty())
                 v.renderMain(context, mouseX, mouseY, delta);
         }
-        for (TextFieldWidget c : filterListConstant) {
+        for (EditBox c : filterListConstant) {
             if ((filterListOption.get(filterListConstant.indexOf(c)).getLastChoice().equals("identification") || filterListOption.get(filterListConstant.indexOf(c)).getLastChoice().equals("base")) && !(itemFilters.get(filterListConstant.indexOf(c)).comparator.ordinal() <= Comparator.NOT_EXISTS.ordinal()))
                 c.render(context, mouseX, mouseY, delta);
         }
-        for (ButtonWidget c : filterListComparator) {
+        for (Button c : filterListComparator) {
             if (!filterListOption.get(filterListComparator.indexOf(c)).getLastChoice().isEmpty())
                 c.render(context, mouseX, mouseY, delta);
         }
@@ -188,27 +186,27 @@ public class ItemFilterGuiScreen extends Screen {
         }
 
         // draw the label at the top
-        context.getMatrices().pushMatrix();
+        context.pose().pushMatrix();
 //        context.getMatrices().translate(0, 0, 110);
 //        context.fill(0, 0, width, labelMenuHeight, 0xFF555555);
-        context.drawHorizontalLine(0, width, labelMenuHeight, 0xFFFFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer, Text.literal("Item Filters").setStyle(Style.EMPTY.withBold(true)), width / 2, (labelMenuHeight - textRenderer.fontHeight) / 2, 0xFFFFAA00);
-        context.drawTextWithShadow(textRenderer, Text.of("Level Range"), 50, (labelMenuHeight - textRenderer.fontHeight) / 2 + 1, 0xFFFFFFFF);
-        context.drawTextWithShadow(textRenderer, Text.of("-"), 148, (labelMenuHeight - textRenderer.fontHeight) / 2 + 1, 0xFFFFFFFF);
-        context.getMatrices().popMatrix();
+        context.hLine(0, width, labelMenuHeight, 0xFFFFFFFF);
+        context.drawCenteredString(font, Component.literal("Item Filters").setStyle(Style.EMPTY.withBold(true)), width / 2, (labelMenuHeight - font.lineHeight) / 2, 0xFFFFAA00);
+        context.drawString(font, Component.nullToEmpty("Level Range"), 50, (labelMenuHeight - font.lineHeight) / 2 + 1, 0xFFFFFFFF);
+        context.drawString(font, Component.nullToEmpty("-"), 148, (labelMenuHeight - font.lineHeight) / 2 + 1, 0xFFFFFFFF);
+        context.pose().popMatrix();
 
         // draw gui elements
-        context.getMatrices().pushMatrix();
+        context.pose().pushMatrix();
 //        context.getMatrices().translate(0, 0, 110);
         backButton.render(context, mouseX, mouseY, delta);
-        context.getMatrices().popMatrix();
+        context.pose().popMatrix();
 
 //        super.render(context, mouseX, mouseY, delta);
 
     }
 
     @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         super.mouseClicked(click, doubled);
 
         backButton.mouseClicked(click, doubled);
@@ -229,11 +227,11 @@ public class ItemFilterGuiScreen extends Screen {
             if (!filterListOption.get(filterListValue.indexOf(v)).getLastChoice().isEmpty())
                 v.mouseClicked(click, doubled);
         }
-        for (ButtonWidget c : filterListComparator) {
+        for (Button c : filterListComparator) {
             if (!filterListOption.get(filterListComparator.indexOf(c)).getLastChoice().isEmpty())
                 c.mouseClicked(click, doubled);
         }
-        for (TextFieldWidget c : filterListConstant) {
+        for (EditBox c : filterListConstant) {
             if ((filterListOption.get(filterListConstant.indexOf(c)).getLastChoice().equals("identification") || filterListOption.get(filterListConstant.indexOf(c)).getLastChoice().equals("base")) && !(itemFilters.get(filterListConstant.indexOf(c)).comparator.ordinal() <= Comparator.NOT_EXISTS.ordinal())) {
                 c.setFocused(c.isMouseOver(click.x(), click.y()));
 //                c.mouseClicked(click, doubled);
@@ -261,7 +259,7 @@ public class ItemFilterGuiScreen extends Screen {
     }
 
     @Override
-    public boolean charTyped(CharInput input) {
+    public boolean charTyped(CharacterEvent input) {
         super.charTyped(input);
 
         filterListOption.forEach(i -> i.charTyped(input));
@@ -272,7 +270,7 @@ public class ItemFilterGuiScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(KeyInput input) {
+    public boolean keyPressed(KeyEvent input) {
         super.keyPressed(input);
 
         filterListOption.forEach(i -> i.keyPressed(input));
@@ -297,12 +295,12 @@ public class ItemFilterGuiScreen extends Screen {
     }
 
     @Override
-    public void close() {
-        MinecraftClient.getInstance().setScreen(previousScreen);
+    public void onClose() {
+        Minecraft.getInstance().setScreen(previousScreen);
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 }

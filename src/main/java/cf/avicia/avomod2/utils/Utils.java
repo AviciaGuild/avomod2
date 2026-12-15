@@ -2,16 +2,18 @@ package cf.avicia.avomod2.utils;
 
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.hud.ChatHud;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
-import net.minecraft.text.*;
-import net.minecraft.util.Pair;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 
 import java.time.Instant;
@@ -37,13 +39,13 @@ public class Utils {
 
     public static boolean isMouseDown(int button) {
         return GLFW.glfwGetMouseButton(
-                MinecraftClient.getInstance().getWindow().getHandle(),
+                Minecraft.getInstance().getWindow().handle(),
                 button
         ) == GLFW.GLFW_PRESS;
     }
 
     public static boolean isKeyDown(int keyCode) {
-        return GLFW.glfwGetKey(MinecraftClient.getInstance().getWindow().getHandle(), keyCode) == 1;
+        return GLFW.glfwGetKey(Minecraft.getInstance().getWindow().handle(), keyCode) == 1;
     }
 
     public static boolean isShiftDown() {
@@ -71,23 +73,23 @@ public class Utils {
 
     public static String getCurrentWorld() {
         try {
-            String name = Objects.requireNonNull(Objects.requireNonNull(Objects.requireNonNull(MinecraftClient.getInstance().getNetworkHandler()).getPlayerListEntry(UUID.fromString("16ff7452-714f-2752-b3cd-c3cb2068f6af"))).getDisplayName()).getString();
+            String name = Objects.requireNonNull(Objects.requireNonNull(Objects.requireNonNull(Minecraft.getInstance().getConnection()).getPlayerInfo(UUID.fromString("16ff7452-714f-2752-b3cd-c3cb2068f6af"))).getTabListDisplayName()).getString();
             return name.substring(name.indexOf("[") + 1, name.indexOf("]"));
         } catch (NullPointerException | IndexOutOfBoundsException ignored) {
             return null;
         }
     }
 
-    public static MutableText makeMessageThatRunsCommand(String message, String command) {
-        MutableText messageRes = Text.literal(message);
-        messageRes.fillStyle(messageRes.getStyle().withClickEvent(new ClickEvent.RunCommand(command)));
-        messageRes.fillStyle(messageRes.getStyle().withHoverEvent(new HoverEvent.ShowText(Text.of("§7Click to run §f" + command))));
+    public static MutableComponent makeMessageThatRunsCommand(String message, String command) {
+        MutableComponent messageRes = Component.literal(message);
+        messageRes.withStyle(messageRes.getStyle().withClickEvent(new ClickEvent.RunCommand(command)));
+        messageRes.withStyle(messageRes.getStyle().withHoverEvent(new HoverEvent.ShowText(Component.nullToEmpty("§7Click to run §f" + command))));
         return messageRes;
     }
 
     public static boolean inHuntedMode() {
-        if (MinecraftClient.getInstance().player != null) {
-            String itemName = MinecraftClient.getInstance().player.getInventory().getStack(8).toString();
+        if (Minecraft.getInstance().player != null) {
+            String itemName = Minecraft.getInstance().player.getInventory().getItem(8).toString();
             return itemName.contains("snow");
         }
         return false;
@@ -105,12 +107,12 @@ public class Utils {
         return String.valueOf((int) number);
     }
 
-    public static Text textWithoutTimeStamp(Text text) {
-        return Text.literal(removeTimeStamp(text.getString())).setStyle(text.getStyle());
+    public static Component textWithoutTimeStamp(Component text) {
+        return Component.literal(removeTimeStamp(text.getString())).setStyle(text.getStyle());
     }
 
-    public static Text textWithoutDuplicate(Text text) {
-        return Text.literal(removeDuplicateCounter(text.getString())).setStyle(text.getStyle());
+    public static Component textWithoutDuplicate(Component text) {
+        return Component.literal(removeDuplicateCounter(text.getString())).setStyle(text.getStyle());
     }
 
     /** Removes a legacy-formatted Wynntils timestamp ("§8[§7hh:mm§8]§r ") if there is one. */
@@ -158,17 +160,17 @@ public class Utils {
         return result.toString().replaceAll(invisibleCharactersRegex, "").replaceAll("\\s+", " ").trim();
     }
 
-    /** The readable message without Wynncraft's decorations. See {@link WynnChat#clean(Text)}. */
-    public static String getChatMessageWithOnlyMessage(Text message) {
+    /** The readable message without Wynncraft's decorations. See {@link WynnChat#clean(Component)}. */
+    public static String getChatMessageWithOnlyMessage(Component message) {
         return WynnChat.clean(message);
     }
 
-    public static List<String> getAllColors(Text text) {
+    public static List<String> getAllColors(Component text) {
         List<String> colors = new ArrayList<>();
         if (text.getStyle().getColor() != null) {
-            colors.add(text.getStyle().getColor().getHexCode());
+            colors.add(text.getStyle().getColor().formatValue());
         }
-        for (Text sibling : text.getSiblings()) {
+        for (Component sibling : text.getSiblings()) {
             colors.addAll(getAllColors(sibling));
         }
         return colors;
@@ -182,7 +184,7 @@ public class Utils {
      * continuation message inherits the channel of the previous badged message. Messages without a badge fall back
      * to pattern matching on the raw text.
      */
-    public static MessageType getMessageType(Text message) {
+    public static MessageType getMessageType(Component message) {
         if (message == null) {
             return MessageType.OTHER;
         }
@@ -204,11 +206,11 @@ public class Utils {
     }
 
     public static List<Integer> getVisibleMessagesByMessageIndex(int index) {
-        ChatHud chatHud = MinecraftClient.getInstance().inGameHud.getChatHud();
+        ChatComponent chatHud = Minecraft.getInstance().gui.getChat();
         List<Integer> result = new ArrayList<>();
         int messageIndex = -1;
-        for (int i = 0; i < chatHud.visibleMessages.size(); i++) {
-            if (chatHud.visibleMessages.get(i).endOfEntry()) {
+        for (int i = 0; i < chatHud.trimmedMessages.size(); i++) {
+            if (chatHud.trimmedMessages.get(i).endOfEntry()) {
                 ++messageIndex;
             }
             if (messageIndex == index) {
@@ -219,19 +221,19 @@ public class Utils {
         return result;
     }
 
-    public static Text getChatMessageAt(double mouseX, double mouseY) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        ChatHud chatHud = client.inGameHud.getChatHud();
+    public static Component getChatMessageAt(double mouseX, double mouseY) {
+        Minecraft client = Minecraft.getInstance();
+        ChatComponent chatHud = client.gui.getChat();
 
-        int windowHeight = client.getWindow().getScaledHeight();
+        int windowHeight = client.getWindow().getGuiScaledHeight();
 
         // 1. Convert mouse to chat-local coordinates
-        double scale = chatHud.getChatScale();
+        double scale = chatHud.getScale();
         double chatX = mouseX / scale - 4.0; // undo translate(4, 0)
         double chatY = mouseY / scale;
 
         // 2. Chat vertical bounds
-        int chatBottomY = MathHelper.floor((windowHeight - 40) / scale);
+        int chatBottomY = Mth.floor((windowHeight - 40) / scale);
         int chatTopY = chatBottomY - chatHud.getHeight();
 
         if (chatY < chatTopY || chatY > chatBottomY) {
@@ -243,39 +245,39 @@ public class Utils {
         int relativeY = chatBottomY - (int) chatY;
         int visibleLineIndex = relativeY / lineHeight;
 
-        int index = visibleLineIndex + chatHud.scrolledLines;
+        int index = visibleLineIndex + chatHud.chatScrollbarPos;
 
-        if (index < 0 || index >= chatHud.visibleMessages.size()) {
+        if (index < 0 || index >= chatHud.trimmedMessages.size()) {
             return null;
         }
 
         // 4. Map visible line → logical message (same as your old logic)
         int messageIndex = -1;
         for (int i = 0; i <= index; i++) {
-            if (chatHud.visibleMessages.get(i).endOfEntry()) {
+            if (chatHud.trimmedMessages.get(i).endOfEntry()) {
                 ++messageIndex;
             }
         }
 
-        if (messageIndex >= 0 && messageIndex < chatHud.messages.size()) {
-            return chatHud.messages.get(messageIndex).content();
+        if (messageIndex >= 0 && messageIndex < chatHud.allMessages.size()) {
+            return chatHud.allMessages.get(messageIndex).content();
         }
 
         return null;
     }
 
 
-    public static void sendClickPacket(ScreenHandler screenHandler, short slot, byte button, SlotActionType slotActionType, ItemStack itemStack) {
-        if (MinecraftClient.getInstance().getNetworkHandler() != null) {
-            MinecraftClient.getInstance().getNetworkHandler().sendPacket(
-                    new ClickSlotC2SPacket(
-                            screenHandler.syncId,
-                            screenHandler.getRevision(),
+    public static void sendClickPacket(AbstractContainerMenu screenHandler, short slot, byte button, ClickType slotActionType, ItemStack itemStack) {
+        if (Minecraft.getInstance().getConnection() != null) {
+            Minecraft.getInstance().getConnection().send(
+                    new ServerboundContainerClickPacket(
+                            screenHandler.containerId,
+                            screenHandler.getStateId(),
                             slot,
                             button,
                             slotActionType,
                             Int2ObjectMaps.emptyMap(),
-                            ItemStackHash.fromItemStack(itemStack, Objects::hashCode)
+                            HashedStack.create(itemStack, Objects::hashCode)
                     )
             );
         }

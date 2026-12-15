@@ -1,7 +1,6 @@
 package cf.avicia.avomod2.inventoryoverlay.util;
 
 import cf.avicia.avomod2.testutil.Fixtures;
-import net.minecraft.text.Text;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -9,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.TreeMap;
+import net.minecraft.network.chat.Component;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -17,11 +17,11 @@ import static org.junit.jupiter.api.Assertions.*;
  * Walk Speed +234% is a perfect roll (level 35), Teleport Cost -167 sits at ~26% (level 8), etc.
  */
 class RollSearchTest {
-    private static List<Text> warp;
+    private static List<Component> warp;
 
     @BeforeAll
     static void load() {
-        Map<String, Text> lines = new TreeMap<>(Fixtures.load("/items/warp-tooltip-2026-12.jsonl"));
+        Map<String, Component> lines = new TreeMap<>(Fixtures.load("/items/warp-tooltip-2026-12.jsonl"));
         warp = List.copyOf(lines.values());
     }
 
@@ -30,7 +30,7 @@ class RollSearchTest {
     }
 
     private static OptionalInt level(String stat) {
-        for (Text line : warp) {
+        for (Component line : warp) {
             if (RollSearch.statName(line).filter(stat::equals).isPresent()) return RollSearch.meterLevel(line);
         }
         throw new AssertionError("no line for " + stat);

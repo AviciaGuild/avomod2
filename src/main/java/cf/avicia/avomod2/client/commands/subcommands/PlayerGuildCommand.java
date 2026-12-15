@@ -7,7 +7,7 @@ import cf.avicia.avomod2.webrequests.wynnapi.PlayerStats;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
@@ -27,13 +27,13 @@ public class PlayerGuildCommand {
                                 String guildRank = playerStats.getGuildRank();
                                 if (formattedUsername != null && guildName != null && guildRank != null) {
                                     GuildStats guildStats = new GuildStats(guildName);
-                                    CommandFeedback.send(context, Text.literal(
+                                    CommandFeedback.send(context, Component.literal(
                                             "§b" + formattedUsername + "§7 is a §b" + Utils.firstLetterCapital(guildRank) + "§7 in the guild §b" + guildName + "§3 [§b" + guildTag +
                                                     "§3]§7. They have been in the guild for §b" + guildStats.getTimeInGuild(formattedUsername)));
                                 } else if (formattedUsername == null) {
-                                    CommandFeedback.send(context, Text.literal("§4" + username + "§c is not a Wynncraft player!"));
+                                    CommandFeedback.send(context, Component.literal("§4" + username + "§c is not a Wynncraft player!"));
                                 } else {
-                                    CommandFeedback.send(context, Text.literal("§b" + formattedUsername + "§7 is not in a guild!"));
+                                    CommandFeedback.send(context, Component.literal("§b" + formattedUsername + "§7 is not in a guild!"));
                                 }
                             });
                             thread.start();

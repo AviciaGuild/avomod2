@@ -4,16 +4,14 @@ import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.utils.MessageType;
 import cf.avicia.avomod2.utils.Utils;
 import cf.avicia.avomod2.utils.WynnChat;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import net.minecraft.network.chat.Component;
 
 public class FilterMessages {
-    public static Text onMessage(Text message) {
-        List<Text> actionResults = new ArrayList<>();
+    public static Component onMessage(Component message) {
+        List<Component> actionResults = new ArrayList<>();
 
         actionResults.add(filterWelcomeMessage(message));
         actionResults.add(filterGuildBankMessage(message));
@@ -26,7 +24,7 @@ public class FilterMessages {
         }
     }
 
-    private static Text filterWelcomeMessage(Text message) {
+    private static Component filterWelcomeMessage(Component message) {
         if (ConfigsHandler.getConfigBoolean("filterWelcomeMessage")) {
             // Current format (2026): a centered banner in the default font, starting "Welcome to Wynncraft!".
             // The § check is the pre-2024 format, kept in case it comes back.
@@ -39,7 +37,7 @@ public class FilterMessages {
         return message;
     }
 
-    private static Text filterGuildBankMessage(Text message) {
+    private static Component filterGuildBankMessage(Component message) {
         if (ConfigsHandler.getConfigBoolean("filterBankMessages") && isGuildBankMessage(message)) {
             return null;
         }
@@ -50,14 +48,14 @@ public class FilterMessages {
     // No colon after the name, so a player typing "deposited ... to the Guild Bank" in guild chat doesn't match.
     private static final Pattern GUILD_BANK_PATTERN = Pattern.compile("^[^\\s:]+ (withdrew|deposited) .+ (from|to) the Guild Bank( \\(.+\\))?$");
 
-    public static boolean isGuildBankMessage(Text message) {
+    public static boolean isGuildBankMessage(Component message) {
         if (Utils.getMessageType(message) == MessageType.GUILD && GUILD_BANK_PATTERN.matcher(WynnChat.clean(message)).matches()) {
             return true;
         }
         // Pre-2024 format.
         return Utils.textWithoutTimeStamp(message).getString().startsWith("§3[INFO§3]") && message.getString().contains("Guild Bank");
     }
-    private static Text filterResourceMessage(Text message) {
+    private static Component filterResourceMessage(Component message) {
         if (ConfigsHandler.getConfigBoolean("filterResourceMessages")) {
             if (Utils.textWithoutTimeStamp(message).getString().startsWith("§3[INFO§3]") && message.getString().contains("resources")) {
                 return null;

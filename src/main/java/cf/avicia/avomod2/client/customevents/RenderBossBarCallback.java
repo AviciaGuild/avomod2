@@ -2,9 +2,9 @@ package cf.avicia.avomod2.client.customevents;
 
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.boss.BossBar;
-import net.minecraft.util.ActionResult;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.InteractionResult;
 
 /**
  * Runs when a boss bar is being rendered
@@ -14,15 +14,15 @@ public interface RenderBossBarCallback {
     Event<RenderBossBarCallback> EVENT = EventFactory.createArrayBacked(RenderBossBarCallback.class,
             (listeners) -> (matrices, x, y, bossBar) -> {
                 for (RenderBossBarCallback listener : listeners) {
-                    ActionResult result = listener.onRender(matrices, x, y, bossBar);
+                    InteractionResult result = listener.onRender(matrices, x, y, bossBar);
 
-                    if (result != ActionResult.PASS) {
+                    if (result != InteractionResult.PASS) {
                         return result;
                     }
                 }
 
-                return ActionResult.PASS;
+                return InteractionResult.PASS;
             });
 
-    ActionResult onRender(DrawContext drawContext, int x, int y, BossBar bossBar);
+    InteractionResult onRender(GuiGraphics drawContext, int x, int y, BossEvent bossBar);
 }

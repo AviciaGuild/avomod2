@@ -1,18 +1,17 @@
 package cf.avicia.avomod2.inventoryoverlay.util;
 
 import java.util.WeakHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import java.util.Collections;
 import java.util.Optional;
 
 import cf.avicia.avomod2.inventoryoverlay.item.WynnItem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ConfirmLinkScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.text.Text;
-
 import java.awt.*;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -107,7 +106,7 @@ public class InventoryOverlayUtils {
         }
         try {
             String encodedName = URLEncoder.encode(wikiFormatName, StandardCharsets.UTF_8);
-            ConfirmLinkScreen.open(currentScreen, new URI("https://wynncraft.wiki.gg/wiki/Special:Search?search=" + encodedName));
+            ConfirmLinkScreen.confirmLinkNow(currentScreen, new URI("https://wynncraft.wiki.gg/wiki/Special:Search?search=" + encodedName));
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -159,15 +158,15 @@ public class InventoryOverlayUtils {
     // Tooltips are expensive to build (the overlay has ~6,800 items, ~100 ms to build all of them) and were rebuilt for
     // every item on every keystroke with lore search on. A stack's tooltip doesn't change, so keep it per stack.
     // ItemStack has identity equality; weak keys let stacks that are no longer shown be garbage collected.
-    private static final Map<ItemStack, List<Text>> TOOLTIPS = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ItemStack, List<Component>> TOOLTIPS = Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<ItemStack, String> LORE_TEXT = Collections.synchronizedMap(new WeakHashMap<>());
 
-    private static List<Text> tooltipOf(ItemStack stack) {
-        return TOOLTIPS.computeIfAbsent(stack, s -> s.getTooltip(Item.TooltipContext.DEFAULT, MinecraftClient.getInstance().player, TooltipType.ADVANCED));
+    private static List<Component> tooltipOf(ItemStack stack) {
+        return TOOLTIPS.computeIfAbsent(stack, s -> s.getTooltipLines(Item.TooltipContext.EMPTY, Minecraft.getInstance().player, TooltipFlag.ADVANCED));
     }
 
-    private static String loreTextOf(ItemStack stack, List<Text> tooltip) {
-        return LORE_TEXT.computeIfAbsent(stack, s -> String.join("\n", tooltip.stream().map(Text::getString).toList()).toLowerCase());
+    private static String loreTextOf(ItemStack stack, List<Component> tooltip) {
+        return LORE_TEXT.computeIfAbsent(stack, s -> String.join("\n", tooltip.stream().map(Component::getString).toList()).toLowerCase());
     }
 
     /** The stack's whole tooltip as lowercase text, one line per tooltip line. Cached per stack, so cheap to call every frame. */
@@ -180,11 +179,11 @@ public class InventoryOverlayUtils {
      *                   meter (see {@link RollSearch}); otherwise such terms just match the stat name as text.
      */
     public static boolean itemMatches(ItemStack itemStack, String query, boolean searchLore, boolean rollSearch) {
-        String itemName = itemStack.getName().getString();
+        String itemName = itemStack.getHoverName().getString();
         if (itemName.equals("Air")) return false;
         if (query.isBlank()) return true; // Same result as the loop below (every name contains ""), without the cost
         // Building the full tooltip is expensive (called for every item on every overlay rebuild), so only do it when needed
-        List<Text> tooltip = searchLore ? tooltipOf(itemStack) : List.of();
+        List<Component> tooltip = searchLore ? tooltipOf(itemStack) : List.of();
         String lore = searchLore ? loreTextOf(itemStack, tooltip) : "";
         // Split the query by OR (|) and AND (,) operators
         String[] orConditions = query.split("\\|");

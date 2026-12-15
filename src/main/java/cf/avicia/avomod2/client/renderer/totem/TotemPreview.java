@@ -4,19 +4,17 @@ import cf.avicia.avomod2.client.AvoMod2Client;
 import cf.avicia.avomod2.inventoryoverlay.item.DroppedBy;
 import cf.avicia.avomod2.inventoryoverlay.item.WynnItem;
 import cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.fabricmc.fabric.impl.client.keybinding.KeyBindingRegistryImpl;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.debug.gizmo.GizmoDrawing;
-
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -50,7 +48,7 @@ public final class TotemPreview {
     private static final int VERTICAL_COLOR = 0xFFFF5555;
 
     private static boolean manual = false;
-    private static KeyBinding keyBinding;
+    private static KeyMapping keyBinding;
     private static int tickCounter = 0;
     private static Coverage preview = null;
     private static final List<Coverage> placed = new ArrayList<>();
@@ -64,7 +62,7 @@ public final class TotemPreview {
     private TotemPreview() {}
 
     public static void initKeybind() {
-        keyBinding = new KeyBinding("Toggle Mob Totem preview", InputUtil.UNKNOWN_KEY.getCode(), AvoMod2Client.avomodCategory);
+        keyBinding = new KeyMapping("Toggle Mob Totem preview", InputConstants.UNKNOWN.getValue(), AvoMod2Client.avomodCategory);
         KeyBindingRegistryImpl.registerKeyBinding(keyBinding);
     }
 
@@ -75,26 +73,26 @@ public final class TotemPreview {
         return manual;
     }
 
-    private static boolean previewWanted(MinecraftClient client) {
+    private static boolean previewWanted(Minecraft client) {
         if (manual) return true;
         TotemPlanner.Plan plan = TotemHighlight.currentPlan();
         return plan != null && Math.hypot(plan.x() - client.player.getX(), plan.z() - client.player.getZ()) <= AUTO_DISTANCE;
     }
 
     public static void onTick() {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (keyBinding != null) {
-            while (keyBinding.wasPressed()) {
+            while (keyBinding.consumeClick()) {
                 boolean on = toggle();
                 if (client.player != null) {
-                    client.player.sendMessage(Text.literal("[AvoMod] ").formatted(Formatting.DARK_AQUA)
-                            .append(Text.literal("Mob Totem preview " + (on ? "on" : "off")).formatted(Formatting.GRAY)), false);
+                    client.player.displayClientMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
+                            .append(Component.literal("Mob Totem preview " + (on ? "on" : "off")).withStyle(ChatFormatting.GRAY)), false);
                 }
             }
         }
-        if (client.world == null || client.player == null || ++tickCounter % 10 != 0) return;
+        if (client.level == null || client.player == null || ++tickCounter % 10 != 0) return;
         rebuildIndexIfNeeded();
-        ClientWorld world = client.world;
+        ClientLevel world = client.level;
         preview = previewWanted(client)
                 ? coverage(world, Math.floor(client.player.getX()) + 0.5, client.player.getBlockY(), Math.floor(client.player.getZ()) + 0.5)
                 : null;
@@ -135,7 +133,7 @@ public final class TotemPreview {
     }
 
     /** What a totem at (x, y, z) covers. */
-    static Coverage coverage(ClientWorld world, double x, double y, double z) {
+    static Coverage coverage(ClientLevel world, double x, double y, double z) {
         Map<String, Integer> counts = new HashMap<>();
         List<MobSpot> covered = new ArrayList<>(), vertical = new ArrayList<>();
         for (MobSpot ms : index) {
@@ -177,18 +175,18 @@ public final class TotemPreview {
 
     /** Rings and spot circles (AFTER_ENTITIES, gizmos). */
     public static void render(WorldRenderContext ctx) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (preview == null || client.world == null) return;
-        ClientWorld world = client.world;
+        Minecraft client = Minecraft.getInstance();
+        if (preview == null || client.level == null) return;
+        ClientLevel world = client.level;
         TotemHighlight.circle(world, preview.x(), preview.z(), RADIUS, 96, PREVIEW_COLOR, 2, preview.y(), 8);
         for (MobSpot ms : preview.covered()) dot(world, ms.spot(), COVERED_COLOR, preview.y());
         for (MobSpot ms : preview.vertical()) dot(world, ms.spot(), VERTICAL_COLOR, preview.y());
     }
 
-    private static void dot(ClientWorld world, TotemPlanner.Spot spot, int color, double ref) {
+    private static void dot(ClientLevel world, TotemPlanner.Spot spot, int color, double ref) {
         double level = Double.isNaN(spot.level()) ? TotemHighlight.spotLevel(world, spot) : spot.level();
         if (Double.isNaN(level)) level = ref;
-        GizmoDrawing.line(new Vec3d(spot.x(), level, spot.z()), new Vec3d(spot.x(), level + 2, spot.z()), color, 3);
+        Gizmos.line(new Vec3(spot.x(), level, spot.z()), new Vec3(spot.x(), level + 2, spot.z()), color, 3);
     }
 
     /** Labels over placed totems (BEFORE_ENTITIES, text goes through the render command queue). */
@@ -197,9 +195,9 @@ public final class TotemPreview {
             Coverage c = placed.get(i);
             TotemTracker.Placed totem = placedTotems.get(i);
             String summary = summary(c, 4);
-            List<Text> lines = List.of(
-                    Text.literal(totem.owner() + "'s totem covers").formatted(Formatting.AQUA),
-                    Text.literal(summary == null ? "no known spawn spots" : summary).formatted(summary == null ? Formatting.GRAY : Formatting.WHITE));
+            List<Component> lines = List.of(
+                    Component.literal(totem.owner() + "'s totem covers").withStyle(ChatFormatting.AQUA),
+                    Component.literal(summary == null ? "no known spawn spots" : summary).withStyle(summary == null ? ChatFormatting.GRAY : ChatFormatting.WHITE));
             TotemHighlight.label(ctx, c.x(), c.y() + 3.5, c.z(), lines, false);
         }
     }
@@ -208,8 +206,8 @@ public final class TotemPreview {
      * The preview as a movable HUD element (key "totemPreview", "Edit AvoMod Locations"): a title line, then one line
      * per mob with what it drops, e.g. "2 Plasmatic Shellwalker · Glowing Shell, Plasma Goo".
      */
-    public static void renderHud(DrawContext context) {
-        MinecraftClient client = MinecraftClient.getInstance();
+    public static void renderHud(GuiGraphics context) {
+        Minecraft client = Minecraft.getInstance();
         if (preview == null || client.player == null) return;
         getElementsToDraw(previewLines(preview)).draw(context);
     }
@@ -243,11 +241,11 @@ public final class TotemPreview {
     }
 
     public static cf.avicia.avomod2.client.locationselements.ElementGroup getElementsToDraw(List<String> lines) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         List<cf.avicia.avomod2.client.locationselements.Element> elements = new ArrayList<>();
         float scale = 1F;
         int rowHeight = 12;
-        int width = lines.stream().mapToInt(l -> client.textRenderer.getWidth(l)).max().orElse(0) + 4;
+        int width = lines.stream().mapToInt(l -> client.font.width(l)).max().orElse(0) + 4;
         float startX = cf.avicia.avomod2.client.configs.locations.LocationsHandler.getStartX("totemPreview", width, scale);
         float startY = cf.avicia.avomod2.client.configs.locations.LocationsHandler.getStartY("totemPreview", scale);
         for (int i = 0; i < lines.size(); i++) {

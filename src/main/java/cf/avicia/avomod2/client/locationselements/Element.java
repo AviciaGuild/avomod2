@@ -1,10 +1,9 @@
 package cf.avicia.avomod2.client.locationselements;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-
 import java.awt.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
 
 public abstract class Element {
     protected float x, y, scale;
@@ -29,7 +28,7 @@ public abstract class Element {
         setY(getY() + (changeY / scale));
     }
 
-    public abstract void draw(DrawContext drawContext);
+    public abstract void draw(GuiGraphics drawContext);
 
     public float getTopEdge() {
         return getY() * getScale();
@@ -73,7 +72,7 @@ public abstract class Element {
 
     @Override
     public String toString() {
-        Screen currentScreen = MinecraftClient.getInstance().currentScreen;
+        Screen currentScreen = Minecraft.getInstance().screen;
         if (currentScreen == null) return null;
 
         float xProp = (x * scale) / currentScreen.width;

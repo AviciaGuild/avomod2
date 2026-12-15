@@ -3,25 +3,25 @@ package cf.avicia.avomod2.mixin;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.client.eventhandlers.hudevents.SeasonRatingLeaderboardHelper;
 import cf.avicia.avomod2.utils.Utils;
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.entity.Entity;
-import net.minecraft.text.Text;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.regex.Pattern;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
 
 
 @Mixin(EntityRenderer.class)
 public class EntityLabelRenderMixin {
     @Inject(
-            method = "getDisplayName",
+            method = "getNameTag",
             at = @At("HEAD"),
             cancellable = true
     )
-    private void modifyDisplayName(Entity entity, CallbackInfoReturnable<Text> cir) {
+    private void modifyDisplayName(Entity entity, CallbackInfoReturnable<Component> cir) {
         try {
             cir.setReturnValue(getNewLabel(entity.getDisplayName()));
         } catch (Exception e) {
@@ -43,7 +43,7 @@ public class EntityLabelRenderMixin {
 //        return label;
 //    }
 
-    private Text getNewLabel(Text label) {
+    private Component getNewLabel(Component label) {
         if (!ConfigsHandler.getConfigBoolean("disableAll")) {
             String unformattedLabel = Utils.getUnformattedString(label.getString());
             Pattern leaderboardPattern = Pattern.compile("\\d+ - .+ \\(.+ SR\\)");

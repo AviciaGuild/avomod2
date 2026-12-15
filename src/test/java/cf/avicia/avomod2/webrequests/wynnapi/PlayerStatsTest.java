@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+
 /** Synthetic v3 player API responses (no real player data). */
 class PlayerStatsTest {
     private static PlayerStats of(String json) {

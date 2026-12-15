@@ -1,16 +1,15 @@
 package cf.avicia.avomod2.client.renderer.totem;
 
 import cf.avicia.avomod2.utils.WynnChat;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.decoration.DisplayEntity;
-import net.minecraft.text.Text;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
 
 /**
  * Mob Totems placed in the world, from what Wynncraft shows (recorded 2026-12-06):
@@ -45,18 +44,18 @@ public final class TotemTracker {
         return List.copyOf(totems);
     }
 
-    public static void onMessage(Text message) {
+    public static void onMessage(Component message) {
         Placed placed = parsePlacedMessage(WynnChat.clean(message), System.currentTimeMillis());
         if (placed != null) remember(placed);
     }
 
     /** Reads countdown labels near the player once a second, to correct the expiry time (and find totems we missed). */
     public static void onTick() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.world == null || ++tickCounter % 20 != 0) return;
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || ++tickCounter % 20 != 0) return;
         long now = System.currentTimeMillis();
-        for (Entity entity : client.world.getEntities()) {
-            if (!(entity instanceof DisplayEntity.TextDisplayEntity display)) continue;
+        for (Entity entity : client.level.entitiesForRendering()) {
+            if (!(entity instanceof Display.TextDisplay display)) continue;
             Placed placed = parseLabel(display.getText().getString(), entity.getX(), entity.getY(), entity.getZ(), now);
             if (placed != null) remember(placed);
         }

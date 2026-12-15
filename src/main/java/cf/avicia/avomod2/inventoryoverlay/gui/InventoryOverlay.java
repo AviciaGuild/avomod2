@@ -10,15 +10,15 @@ import cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.CheckboxWidget;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Checkbox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import oshi.util.tuples.Pair;
 
@@ -44,7 +44,7 @@ public class InventoryOverlay {
     private final int startX;
     private final Consumer<String> onSearchFieldChange;
     private final SearchTextFieldWidget searchTextFieldWidget;
-    private final CheckboxWidget searchLoreCheckbox;
+    private final Checkbox searchLoreCheckbox;
     private volatile boolean hasChanged = true; // also set from the item download thread (retry callback)
     private boolean wasFetching;
     @Nullable
@@ -55,7 +55,7 @@ public class InventoryOverlay {
     private final int filterHeight = 40;
     private final int overlayWidth;
     private final int overlayHeight;
-    private final List<ClickableWidget> preExistingButtons;
+    private final List<AbstractWidget> preExistingButtons;
     private final List<Pair<String, String>> sortings;
     // Created on first use, not when this class loads: a Screen captures the game's font when it is constructed, and
     // this class can load before the font exists (the filter screen then crashed on its first draw).
@@ -77,11 +77,11 @@ public class InventoryOverlay {
         this.overlayWidth = (scaledWidth - startX);
         this.overlayHeight = scaledHeight - pageControlHeight - filterHeight;
         this.searchTextFieldWidget = getSearchField(screen, scaledWidth, scaledHeight);
-        this.searchLoreCheckbox = CheckboxWidget.builder(Text.of(""), MinecraftClient.getInstance().textRenderer).pos((scaledWidth / 2) + 90, scaledHeight - 19).checked(searchLore).callback((checkbox, checked) -> {
+        this.searchLoreCheckbox = Checkbox.builder(Component.nullToEmpty(""), Minecraft.getInstance().font).pos((scaledWidth / 2) + 90, scaledHeight - 19).selected(searchLore).onValueChange((checkbox, checked) -> {
             searchLore = checked;
             hasChanged = true;
         }).build();
-        this.searchLoreCheckbox.setTooltip(Tooltip.of(Text.of("Search Lore")));
+        this.searchLoreCheckbox.setTooltip(Tooltip.create(Component.nullToEmpty("Search Lore")));
         preExistingButtons = new ArrayList<>(Screens.getButtons(screen));
         wasFetching = ItemsDataHandler.isCurrentlyFetchingItemData;
         sortings = List.of(new Pair<>("Rarity", "By Rarity"), new Pair<>("A-Z", "Alphabetically"), new Pair<>("Lvl↑", "By Level Ascending"), new Pair<>("Lvl↓", "By Level Descending"), new Pair<>("Type", "By Type"), new Pair<>("Filter", "By Active Filter"));
@@ -109,7 +109,7 @@ public class InventoryOverlay {
         if (!hasChanged) {
             if (progressBarButton != null && !shownProgress.equals(getProgressText())) {
                 shownProgress = getProgressText();
-                progressBarButton.setMessage(Text.of(shownProgress));
+                progressBarButton.setMessage(Component.nullToEmpty(shownProgress));
             }
             return;
         }
@@ -122,13 +122,13 @@ public class InventoryOverlay {
         if (shouldRenderItems()) {
             if (fetching) {
                 shownProgress = getProgressText();
-                progressBarButton = new RegularButtonWidget(scaledWidth / 2 - overlayWidth / 2, 0, overlayWidth, 20, Text.of(shownProgress), Text.of("The first load takes a while due to API limitations."), button -> {});
+                progressBarButton = new RegularButtonWidget(scaledWidth / 2 - overlayWidth / 2, 0, overlayWidth, 20, Component.nullToEmpty(shownProgress), Component.nullToEmpty("The first load takes a while due to API limitations."), button -> {});
                 Screens.getButtons(screen).add(progressBarButton);
             }
             if (items == null) {
                 if (!fetching) {
-                    Screens.getButtons(screen).add(new RegularButtonWidget(startX, 0, overlayWidth, 20, Text.of("Error fetching items"), Text.of("Click here to retry"), button -> {
-                        button.setMessage(Text.of("Retrying..."));
+                    Screens.getButtons(screen).add(new RegularButtonWidget(startX, 0, overlayWidth, 20, Component.nullToEmpty("Error fetching items"), Component.nullToEmpty("Click here to retry"), button -> {
+                        button.setMessage(Component.nullToEmpty("Retrying..."));
                         // The new data is picked up by the item check at the top of redraw() once it's built
                         ItemsDataHandler.updateItemsFromAPI(stringWynnItemMap -> hasChanged = true);
                     }));
@@ -165,20 +165,20 @@ public class InventoryOverlay {
         return progress == null || progress.isBlank() ? "Loading items..." : progress; // never show an empty bar
     }
 
-    public ActionResult onMouseScroll(double mouseX, double mouseY, double verticalAmount) {
+    public InteractionResult onMouseScroll(double mouseX, double mouseY, double verticalAmount) {
         if (mouseX > startX && mouseX < scaledWidth && mouseY > 0 && mouseY < scaledHeight) {
             if (verticalAmount < 0) {
                 nextPage();
             } else {
                 previousPage();
             }
-            ClickableWidget.playClickSound(MinecraftClient.getInstance().getSoundManager());
-            return ActionResult.FAIL; // Prevent other scroll events from triggering
+            AbstractWidget.playButtonClickSound(Minecraft.getInstance().getSoundManager());
+            return InteractionResult.FAIL; // Prevent other scroll events from triggering
         }
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    public void renderBackground(DrawContext drawContext) {
+    public void renderBackground(GuiGraphics drawContext) {
         final int backgroundColor = new Color(0, 0, 0, 150).getRGB();
         drawContext.fill(startX, 0, scaledWidth, scaledHeight, backgroundColor);
     }
@@ -323,7 +323,7 @@ public class InventoryOverlay {
                 items.sort(Comparator.comparing(itemStackWynnItemPair -> itemStackWynnItemPair.getB().getRarityValue()));
             }
             case 1 ->
-                    items.sort(Comparator.comparing(itemStackWynnItemPair -> itemStackWynnItemPair.getA().getName().getString()));
+                    items.sort(Comparator.comparing(itemStackWynnItemPair -> itemStackWynnItemPair.getA().getHoverName().getString()));
             case 2 ->
                     items.sort(Comparator.comparing(itemStackWynnItemPair -> itemStackWynnItemPair.getB().requirements.level));
             case 3 ->
@@ -341,14 +341,14 @@ public class InventoryOverlay {
     }
 
     private RegularButtonWidget getCollapseButton() {
-        return new RegularButtonWidget(startX - 20, pageControlHeight / 4, 20, 20, Text.of("§c→|"), Text.of("Collapse Overlay"), button -> {
+        return new RegularButtonWidget(startX - 20, pageControlHeight / 4, 20, 20, Component.nullToEmpty("§c→|"), Component.nullToEmpty("Collapse Overlay"), button -> {
             isInteractedWith = false;
             hasChanged = true;
             redraw();
         });
     }
     private RegularButtonWidget getPrevButton() {
-        return new RegularButtonWidget(startX, pageControlHeight / 4, overlayWidth / 4, pageControlHeight / 2, Text.of("< Prev"), button -> {
+        return new RegularButtonWidget(startX, pageControlHeight / 4, overlayWidth / 4, pageControlHeight / 2, Component.nullToEmpty("< Prev"), button -> {
             previousPage();
         });
     }
@@ -362,7 +362,7 @@ public class InventoryOverlay {
     }
 
     private RegularButtonWidget getNextButton() {
-        return new RegularButtonWidget(startX + 3 * overlayWidth / 4, pageControlHeight / 4, overlayWidth / 4, pageControlHeight / 2, Text.of("Next >"), button -> {
+        return new RegularButtonWidget(startX + 3 * overlayWidth / 4, pageControlHeight / 4, overlayWidth / 4, pageControlHeight / 2, Component.nullToEmpty("Next >"), button -> {
             nextPage();
         });
     }
@@ -376,23 +376,23 @@ public class InventoryOverlay {
     }
 
     private RegularButtonWidget getPageDisplayButton() {
-        return new RegularButtonWidget(startX + overlayWidth / 4, pageControlHeight / 4, overlayWidth / 2, pageControlHeight / 2, Text.of(String.format("Page %d/%d", currentPage, totalPages)), button -> {
+        return new RegularButtonWidget(startX + overlayWidth / 4, pageControlHeight / 4, overlayWidth / 2, pageControlHeight / 2, Component.nullToEmpty(String.format("Page %d/%d", currentPage, totalPages)), button -> {
         });
     }
 
     private List<RegularButtonWidget> getFilterButtons() {
         List<RegularButtonWidget> filterButtons = new ArrayList<>();
         final int y = scaledHeight - 3 * filterHeight / 4;
-        filterButtons.add(new RegularButtonWidget(startX, y, overlayWidth / 4, 20, Text.of(sortings.get(sortingIndex).getA()), Text.of("Sort " + sortings.get(sortingIndex).getB()), button -> {
+        filterButtons.add(new RegularButtonWidget(startX, y, overlayWidth / 4, 20, Component.nullToEmpty(sortings.get(sortingIndex).getA()), Component.nullToEmpty("Sort " + sortings.get(sortingIndex).getB()), button -> {
             nextSorting();
         }, button -> {
             previousSorting();
         }));
-        filterButtons.add(new RegularButtonWidget(startX + overlayWidth / 4, y, overlayWidth / 2, 20, Text.of("Clear Filters"), Text.of("Clear Filters"), button -> {
+        filterButtons.add(new RegularButtonWidget(startX + overlayWidth / 4, y, overlayWidth / 2, 20, Component.nullToEmpty("Clear Filters"), Component.nullToEmpty("Clear Filters"), button -> {
             filterScreen().clearFilters();
             hasChanged = true;
         }));
-        filterButtons.add(new RegularButtonWidget(scaledWidth - overlayWidth / 4, y, overlayWidth / 4, 20, Text.of("Filters"), Text.of("Open Filter Menu"), button -> {
+        filterButtons.add(new RegularButtonWidget(scaledWidth - overlayWidth / 4, y, overlayWidth / 4, 20, Component.nullToEmpty("Filters"), Component.nullToEmpty("Open Filter Menu"), button -> {
             filterScreen().open(screen);
         }));
         return filterButtons;
@@ -402,20 +402,20 @@ public class InventoryOverlay {
         final int HEIGHT = 20;
         final int WIDTH = 180;
         SearchTextFieldWidget searchTextFieldWidget;
-        searchTextFieldWidget = new SearchTextFieldWidget(screen.getTextRenderer(), (scaledWidth / 2) - WIDTH / 2, scaledHeight - HEIGHT - 1, WIDTH, HEIGHT, Text.of(currentSearchText));
+        searchTextFieldWidget = new SearchTextFieldWidget(screen.getFont(), (scaledWidth / 2) - WIDTH / 2, scaledHeight - HEIGHT - 1, WIDTH, HEIGHT, Component.nullToEmpty(currentSearchText));
         searchTextFieldWidget.setMaxLength(1000);
-        searchTextFieldWidget.setText(currentSearchText);
-        searchTextFieldWidget.setChangedListener(s -> {
+        searchTextFieldWidget.setValue(currentSearchText);
+        searchTextFieldWidget.setResponder(s -> {
             hasChanged = true;
             onSearchFieldChange.accept(s);
         });
         ScreenKeyboardEvents.beforeKeyPress(screen).register((screen1, keyInput) -> {
-            if (searchTextFieldWidget.isActive() && MinecraftClient.getInstance().options.inventoryKey.matchesKey(keyInput)) {
+            if (searchTextFieldWidget.canConsumeInput() && Minecraft.getInstance().options.keyInventory.matches(keyInput)) {
                 AvoMod2Client.cancelContainerClose = true;
             }
         });
         ScreenMouseEvents.beforeMouseClick(screen).register((screen1, click) -> {
-            if (searchTextFieldWidget.isActive() && !searchTextFieldWidget.isMouseOver(click.x(), click.y())) {
+            if (searchTextFieldWidget.canConsumeInput() && !searchTextFieldWidget.isMouseOver(click.x(), click.y())) {
                 searchTextFieldWidget.setFocused(false);
             }
         });

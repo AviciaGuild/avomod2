@@ -10,19 +10,18 @@ import cf.avicia.avomod2.utils.TerritoryData;
 import cf.avicia.avomod2.utils.Utils;
 import cf.avicia.avomod2.utils.WarObject;
 import com.google.gson.JsonObject;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.boss.BossBar;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.math.Box;
-
 import java.awt.*;
 import java.util.*;
-import java.util.List;
 import java.util.stream.Collectors;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import java.util.List;
 
 public class WarTracker {
     private static long lastWarBar;
@@ -31,8 +30,8 @@ public class WarTracker {
     private static final List<WarObject> weeklyWars = loadWeeklyWars();
 
     public static void warStart(String territoryName, HashSet<String> members) {
-        if (MinecraftClient.getInstance().player != null) {
-            String playerUsername = MinecraftClient.getInstance().player.getName().getString();
+        if (Minecraft.getInstance().player != null) {
+            String playerUsername = Minecraft.getInstance().player.getName().getString();
             List<String> filteredMembers = members.stream().filter(s -> !s.equals(playerUsername)).toList();
             WarObject currentWarObject = new WarObject(territoryName, filteredMembers);
             addWar(currentWarObject);
@@ -48,7 +47,7 @@ public class WarTracker {
         }
 
         String text = String.format("%s war%s", totalWeeklyWars, plural);
-        int rectangleWidth = MinecraftClient.getInstance().textRenderer.getWidth(text) + 4;
+        int rectangleWidth = Minecraft.getInstance().font.width(text) + 4;
         int rectangleHeight = 12;
         float scale = 1.5F;
 
@@ -122,7 +121,7 @@ public class WarTracker {
         return Long.parseLong(wars[0].split("/")[2]);
     }
 
-    public static Text onMessage(Text msg) {
+    public static Component onMessage(Component msg) {
         if (WarMessages.isWarCountdown(msg)) {
             timeOf25SecondMessage = System.currentTimeMillis();
             members = new HashSet<>();
@@ -136,12 +135,12 @@ public class WarTracker {
         if (System.currentTimeMillis() - timeOf25SecondMessage > 25_000) return;
         if (entityTickCounter % 20 != 0) return;
         entityTickCounter = 0;
-        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        LocalPlayer player = Minecraft.getInstance().player;
         int searchRadius = 100;
 
-        List<PlayerEntity> newPlayers = new ArrayList<>();
-        if (player != null && MinecraftClient.getInstance().world != null) {
-            newPlayers = MinecraftClient.getInstance().world.getEntitiesByClass(PlayerEntity.class, new Box(
+        List<Player> newPlayers = new ArrayList<>();
+        if (player != null && Minecraft.getInstance().level != null) {
+            newPlayers = Minecraft.getInstance().level.getEntitiesOfClass(Player.class, new AABB(
                     player.getX() - searchRadius, player.getY() - searchRadius, player.getZ() - searchRadius,
                     player.getX() + searchRadius, player.getY() + searchRadius, player.getZ() + searchRadius
             ), playerEntity -> playerEntity != null && playerEntity.getName().getString().matches("[A-Za-z_0-9]+"));
@@ -150,20 +149,20 @@ public class WarTracker {
         members.addAll(newMembers);
     }
 
-    public static ActionResult onRenderBossBar(BossBar bossBar) {
+    public static InteractionResult onRenderBossBar(BossEvent bossBar) {
         try {
             String bossBarName = Utils.getUnformattedString(bossBar.getName().getString());
-            if (bossBarName == null) return ActionResult.SUCCESS;
+            if (bossBarName == null) return InteractionResult.SUCCESS;
 
             if (bossBarName.contains("Tower")) {
                 if (System.currentTimeMillis() - lastWarBar < 25000) {
                     lastWarBar = System.currentTimeMillis();
-                    return ActionResult.SUCCESS;
+                    return InteractionResult.SUCCESS;
                 }
                 lastWarBar = System.currentTimeMillis();
 
                 String[] territorySplit = bossBarName.split(" - ")[0].split("] ");
-                if (territorySplit.length == 1) return ActionResult.SUCCESS;
+                if (territorySplit.length == 1) return InteractionResult.SUCCESS;
                 String[] territoryWords = territorySplit[1].split(" ");
 
                 String territoryName = String.join(" ", Arrays.copyOfRange(territoryWords, 0, territoryWords.length - 1));
@@ -175,10 +174,10 @@ public class WarTracker {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
-    public static void render(DrawContext drawContext) {
+    public static void render(GuiGraphics drawContext) {
         if (ConfigsHandler.getConfigBoolean("disableAll")) return;
 
         if (ConfigsHandler.getConfigBoolean("displayWeeklyWarcount")) {

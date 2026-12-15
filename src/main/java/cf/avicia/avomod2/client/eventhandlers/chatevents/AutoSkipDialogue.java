@@ -5,14 +5,13 @@ import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.utils.WynnDialogue;
 import cf.avicia.avomod2.utils.WynnDialogue.Dialogue;
 import cf.avicia.avomod2.utils.WynnDialogue.Option;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.impl.client.keybinding.KeyBindingRegistryImpl;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
-import net.minecraft.text.Text;
-
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -37,7 +36,7 @@ public class AutoSkipDialogue {
      */
     static final long CONFIRM_RETRY_MS = 400;
 
-    private static KeyBinding keyBinding;
+    private static KeyMapping keyBinding;
 
     // Sneak press state, driven by client ticks (no threads).
     private static int sneakHoldTicks = 0;
@@ -54,15 +53,15 @@ public class AutoSkipDialogue {
     private static long confirmPressedAtMs = 0;
 
     /** What the indicator shows; empty when no dialogue is open. */
-    private static List<Text> status = List.of();
+    private static List<Component> status = List.of();
 
     public static void initKeybind() {
-        keyBinding = new KeyBinding("Toggle auto skip dialogue", InputUtil.GLFW_KEY_PERIOD, AvoMod2Client.avomodCategory);
+        keyBinding = new KeyMapping("Toggle auto skip dialogue", InputConstants.KEY_PERIOD, AvoMod2Client.avomodCategory);
         KeyBindingRegistryImpl.registerKeyBinding(keyBinding);
     }
 
     /** Old-style dialogue in chat. */
-    public static Text onMessage(Text message) {
+    public static Component onMessage(Component message) {
         if (!ConfigsHandler.getConfigBoolean("skipDialogue") || pausedByPlayer) return message;
         if (message.getString().contains("  Press SHIFT to continue") || message.getString().contains("  Press SNEAK to continue")) {
             pressSneak();
@@ -71,21 +70,21 @@ public class AutoSkipDialogue {
     }
 
     public static void onTick() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        while (keyBinding.wasPressed()) {
+        Minecraft client = Minecraft.getInstance();
+        while (keyBinding.consumeClick()) {
             boolean enabled = !ConfigsHandler.getConfigBoolean("skipDialogue");
             ConfigsHandler.updateConfigs("skipDialogue", enabled ? "Enabled" : "Disabled");
             pausedByPlayer = false;
-            client.inGameHud.getChatHud().addMessage(Text.of(enabled ? "§7Auto dialogue skip §aEnabled" : "§7Auto dialogue skip §cDisabled"));
+            client.gui.getChat().addMessage(Component.nullToEmpty(enabled ? "§7Auto dialogue skip §aEnabled" : "§7Auto dialogue skip §cDisabled"));
         }
         tickSneak(client);
         // Real key presses increment the binding's press counter; our own setPressed() never does. Polling whether
         // the key is held is unreliable: e.g. after Cmd+Shift+5 the window never sees Shift being released.
         boolean sneakJustPressed = false;
-        while (client.options.sneakKey.wasPressed()) sneakJustPressed = true;
+        while (client.options.keyShift.consumeClick()) sneakJustPressed = true;
 
-        Optional<Dialogue> parsed = client.player == null || client.inGameHud.overlayRemaining <= 0
-                ? Optional.empty() : WynnDialogue.parse(client.inGameHud.overlayMessage);
+        Optional<Dialogue> parsed = client.player == null || client.gui.overlayMessageTime <= 0
+                ? Optional.empty() : WynnDialogue.parse(client.gui.overlayMessageString);
         if (parsed.isEmpty()) {
             if (dialogueOpen) onDialogueClosed();
             status = List.of();
@@ -96,7 +95,7 @@ public class AutoSkipDialogue {
         long now = System.currentTimeMillis();
 
         if (!ConfigsHandler.getConfigBoolean("skipDialogue")) {
-            setStatus("§8Auto-skip off", "§8press " + keyBinding.getBoundKeyLocalizedText().getString() + " to enable");
+            setStatus("§8Auto-skip off", "§8press " + keyBinding.getTranslatedKeyMessage().getString() + " to enable");
             trackSelection(dialogue);
             return;
         }
@@ -132,7 +131,7 @@ public class AutoSkipDialogue {
 
     enum Action { WAIT, SNEAK, SCROLL_UP, SCROLL_DOWN, START_COUNTDOWN }
 
-    record Decision(Action action, List<Text> status) {}
+    record Decision(Action action, List<Component> status) {}
 
     /**
      * Pure decision logic, so it can be unit tested with captured dialogue.
@@ -149,7 +148,7 @@ public class AutoSkipDialogue {
             if (required.isPresent()) {
                 int diff = dialogue.selectedIndex() - required.get().index();
                 if (diff == 0) {
-                    List<Text> confirming = lines("§aAuto-skip ▶ confirming §d" + required.get().text() + (msSinceConfirm >= 0 ? "§a…" : ""), "§7(required option)");
+                    List<Component> confirming = lines("§aAuto-skip ▶ confirming §d" + required.get().text() + (msSinceConfirm >= 0 ? "§a…" : ""), "§7(required option)");
                     return new Decision(waitingForServer ? Action.WAIT : Action.SNEAK, confirming);
                 }
                 return new Decision(diff > 0 ? Action.SCROLL_UP : Action.SCROLL_DOWN,
@@ -175,7 +174,7 @@ public class AutoSkipDialogue {
         return new Decision(Action.WAIT, lines("§aAuto-skip ▶ waiting"));
     }
 
-    private static List<Text> countdownLines(String picked, long remainingMs) {
+    private static List<Component> countdownLines(String picked, long remainingMs) {
         return lines(String.format("§aAuto-skip ▶ picking §f%s §ain %.1fs", picked, remainingMs / 1000.0),
                 "§7no required option · scroll to choose yourself");
     }
@@ -223,16 +222,16 @@ public class AutoSkipDialogue {
     /** Starts a short sneak press; returns false if one is still in progress or cooling down. */
     private static boolean pressSneak() {
         if (sneakHoldTicks > 0 || sneakCooldownTicks > 0) return false;
-        MinecraftClient.getInstance().options.sneakKey.setPressed(true);
+        Minecraft.getInstance().options.keyShift.setDown(true);
         sneakHoldTicks = SNEAK_HOLD_TICKS;
         return true;
     }
 
-    private static void tickSneak(MinecraftClient client) {
+    private static void tickSneak(Minecraft client) {
         if (sneakHoldTicks > 0) {
             sneakHoldTicks--;
             if (sneakHoldTicks == 0) {
-                client.options.sneakKey.setPressed(false);
+                client.options.keyShift.setDown(false);
                 sneakCooldownTicks = SNEAK_COOLDOWN_TICKS;
             }
         } else if (sneakCooldownTicks > 0) {
@@ -240,11 +239,11 @@ public class AutoSkipDialogue {
         }
     }
 
-    private static void scroll(MinecraftClient client, boolean up) {
-        if (client.getNetworkHandler() == null || client.player == null) return;
+    private static void scroll(Minecraft client, boolean up) {
+        if (client.getConnection() == null || client.player == null) return;
         // Wynncraft moves the highlight one row per hotbar slot change and then snaps the slot back.
         int slot = Math.floorMod(client.player.getInventory().getSelectedSlot() + (up ? -1 : 1), 9);
-        client.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(slot));
+        client.getConnection().send(new ServerboundSetCarriedItemPacket(slot));
     }
 
     // --- indicator ---
@@ -253,9 +252,9 @@ public class AutoSkipDialogue {
         status = lines(lines);
     }
 
-    private static List<Text> lines(String... lines) {
-        List<Text> out = new ArrayList<>();
-        for (String l : lines) out.add(Text.of(l));
+    private static List<Component> lines(String... lines) {
+        List<Component> out = new ArrayList<>();
+        for (String l : lines) out.add(Component.nullToEmpty(l));
         return out;
     }
 
@@ -264,14 +263,14 @@ public class AutoSkipDialogue {
      * Wynncraft resource pack relative to the bottom centre of the screen; its right edge is about 127 GUI units
      * right of centre (measured from a recording).
      */
-    public static void render(DrawContext context) {
+    public static void render(GuiGraphics context) {
         if (status.isEmpty()) return;
-        MinecraftClient client = MinecraftClient.getInstance();
-        int left = context.getScaledWindowWidth() / 2 + 133;
-        int y = context.getScaledWindowHeight() - 105;
-        for (Text line : status) {
-            context.drawTextWithShadow(client.textRenderer, line, left, y, 0xFFFFFFFF);
-            y += client.textRenderer.fontHeight + 2;
+        Minecraft client = Minecraft.getInstance();
+        int left = context.guiWidth() / 2 + 133;
+        int y = context.guiHeight() - 105;
+        for (Component line : status) {
+            context.drawString(client.font, line, left, y, 0xFFFFFFFF);
+            y += client.font.lineHeight + 2;
         }
     }
 }

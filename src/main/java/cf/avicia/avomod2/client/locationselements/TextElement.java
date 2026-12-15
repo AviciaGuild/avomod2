@@ -1,10 +1,9 @@
 package cf.avicia.avomod2.client.locationselements;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
-
 import java.awt.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 
 public class TextElement extends Element {
     protected String text;
@@ -18,11 +17,11 @@ public class TextElement extends Element {
         this(text, x, y, 1F, color);
     }
 
-    public void draw(DrawContext drawContext) {
-        drawContext.getMatrices().pushMatrix();
-        drawContext.getMatrices().scale(scale, scale, drawContext.getMatrices());
-        drawContext.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, Text.of(text), (int) x, (int) y, color.getRGB());
-        drawContext.getMatrices().popMatrix();
+    public void draw(GuiGraphics drawContext) {
+        drawContext.pose().pushMatrix();
+        drawContext.pose().scale(scale, scale, drawContext.pose());
+        drawContext.drawString(Minecraft.getInstance().font, Component.nullToEmpty(text), (int) x, (int) y, color.getRGB());
+        drawContext.pose().popMatrix();
     }
 
     public String getText() {

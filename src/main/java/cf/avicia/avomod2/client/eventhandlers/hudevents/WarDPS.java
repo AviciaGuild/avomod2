@@ -7,15 +7,14 @@ import cf.avicia.avomod2.client.locationselements.ElementGroup;
 import cf.avicia.avomod2.client.locationselements.RectangleElement;
 import cf.avicia.avomod2.client.locationselements.TextElement;
 import cf.avicia.avomod2.utils.Utils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.boss.BossBar;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-
 import java.awt.*;
-import java.util.List;
 import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.InteractionResult;
+import java.util.List;
 
 public class WarDPS {
     public static long warStartTime = -1;
@@ -108,27 +107,27 @@ public class WarDPS {
         }
     }
 
-    public static void render(DrawContext drawContext) {
+    public static void render(GuiGraphics drawContext) {
         if (System.currentTimeMillis() - lastTimeInWar < 2000) {
             getElementsToDraw(timeDisplay, ehpDisplay, lowerDpsDisplay, higherDpsDisplay).draw(drawContext);
         }
     }
 
     public static void warEnded(boolean warWon) {
-        MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(Text.of("§dTime in War: §b" +
+        Minecraft.getInstance().gui.getChat().addMessage(Component.nullToEmpty("§dTime in War: §b" +
                 ((System.currentTimeMillis() - warStartTime) / 1000) + "s"));
-        MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(Text.of("§dAverage DPS: §b" +
+        Minecraft.getInstance().gui.getChat().addMessage(Component.nullToEmpty("§dAverage DPS: §b" +
                 String.format("%,.0f", (warWon ? maxEhp : maxEhp - previousEhp) / ((System.currentTimeMillis() - firstDamageTime) / 1000f)).replace(" ", ",")));
         String[] statsSplit = initialStats.split(" - ");
         if (statsSplit.length >= 2) {
-            MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(Text.of("§dInitial Tower Stats: " +
+            Minecraft.getInstance().gui.getChat().addMessage(Component.nullToEmpty("§dInitial Tower Stats: " +
                     String.join(" - ", Arrays.copyOfRange(statsSplit, 1, statsSplit.length))));
         }
 
         if (!warWon) {
             String[] latestStatsSplit = latestStats.split(" - ");
             if (latestStatsSplit.length >= 2) {
-                MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(Text.of("§dFinal Tower Stats: " +
+                Minecraft.getInstance().gui.getChat().addMessage(Component.nullToEmpty("§dFinal Tower Stats: " +
                         String.join(" - ", Arrays.copyOfRange(latestStatsSplit, 1, latestStatsSplit.length))));
             }
         }
@@ -169,7 +168,7 @@ public class WarDPS {
             stats[6] = "Estimated Time Remaining: Unknown";
         }
 
-        int maxWidth = Collections.max(Arrays.stream(stats).map(stat -> MinecraftClient.getInstance().textRenderer.getWidth(stat)).toList());
+        int maxWidth = Collections.max(Arrays.stream(stats).map(stat -> Minecraft.getInstance().font.width(stat)).toList());
         List<Element> elementList = new ArrayList<>();
         float y = LocationsHandler.getStartY("warDPS", 1F);
         float x = LocationsHandler.getStartX("warDPS", maxWidth + 10, 1F);
@@ -179,7 +178,7 @@ public class WarDPS {
 
         int additionalHeight = 15;
         for (String stat : stats) {
-            x = LocationsHandler.getStartX("warDPS", MinecraftClient.getInstance().textRenderer.getWidth(stat), 1F);
+            x = LocationsHandler.getStartX("warDPS", Minecraft.getInstance().font.width(stat), 1F);
             elementList.add(new TextElement(stat, x + 4, y + additionalHeight, Color.WHITE));
             additionalHeight += 10;
         }
@@ -187,7 +186,7 @@ public class WarDPS {
         return new ElementGroup("warDPS", 1F, elementList);
     }
 
-    public static Text onMessage(Text message) {
+    public static Component onMessage(Component message) {
 
         String unformattedMessage = Utils.getUnformattedString(Utils.textWithoutTimeStamp(message).getString());
         if (unformattedMessage == null) return message;
@@ -204,7 +203,7 @@ public class WarDPS {
         return message;
     }
 
-    public static ActionResult onRenderBossBar(DrawContext drawContext, int x, int y, BossBar bossBar) {
+    public static InteractionResult onRenderBossBar(GuiGraphics drawContext, int x, int y, BossEvent bossBar) {
         try {
             String bossBarText = bossBar.getName().getString();
             String[] bossBarWords = bossBarText.split(" ");
@@ -220,6 +219,6 @@ public class WarDPS {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 }

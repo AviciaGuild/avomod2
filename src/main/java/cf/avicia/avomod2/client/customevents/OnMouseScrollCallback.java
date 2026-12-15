@@ -2,19 +2,19 @@ package cf.avicia.avomod2.client.customevents;
 
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
-import net.minecraft.util.ActionResult;
+import net.minecraft.world.InteractionResult;
 
 public interface OnMouseScrollCallback {
     Event<OnMouseScrollCallback> EVENT = EventFactory.createArrayBacked(OnMouseScrollCallback.class,
             (listeners) -> (mouseX, mouseY, verticalAmount) -> {
                 for (OnMouseScrollCallback listener : listeners) {
-                    ActionResult result = listener.onMouseScroll(mouseX, mouseY, verticalAmount);
-                    if (result != ActionResult.PASS) {
+                    InteractionResult result = listener.onMouseScroll(mouseX, mouseY, verticalAmount);
+                    if (result != InteractionResult.PASS) {
                         return result;
                     }
                 }
-                return ActionResult.PASS;
+                return InteractionResult.PASS;
             });
 
-    ActionResult onMouseScroll(double mouseX, double mouseY, double verticalAmount);
+    InteractionResult onMouseScroll(double mouseX, double mouseY, double verticalAmount);
 }
