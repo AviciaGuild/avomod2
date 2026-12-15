@@ -1,5 +1,6 @@
 package cf.avicia.avomod2.client.eventhandlers.chatevents;
 
+import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.utils.MessageType;
 import cf.avicia.avomod2.utils.Utils;
 import java.util.regex.Matcher;
@@ -11,6 +12,7 @@ import net.minecraft.network.chat.MutableComponent;
 public class MakeShoutsClickable {
 
     public static Component onMessage(Component message) {
+        if (!ConfigsHandler.getConfigBoolean("clickableShouts")) return message;
         try {
             makeShoutClickable((MutableComponent) message);
         } catch (Exception ignored) {}

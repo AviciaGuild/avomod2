@@ -24,6 +24,7 @@ public class ConfigsHandler {
             new ConfigToggle("Chat", "Filter Out Welcome Message", "Disabled", "filterWelcomeMessage"),
             new ConfigToggle("Chat", "Click to Say Congrats Message", "Enabled", "clickToSayCongrats"),
             new ConfigInput("Chat", "Click to say congrats message", "Congrats!", ".+", "^.+$", 30, "congratsMessage"),
+            new ConfigToggle("Chat", "Click Shouts to Message the Sender", "Enabled", "clickableShouts"),
             new ConfigToggle("War", "Custom Attack Timers Display", "Enabled", "attacksMenu"),
             new ConfigToggle("War", "Green Beacon at Soonest War", "Enabled", "greenBeacon"),
             new ConfigToggle("War", "Outline at Soonest War", "Enabled", "outlineSoonestWarTerr"),
@@ -39,6 +40,7 @@ public class ConfigsHandler {
             new ConfigToggle("Inventory", "Add item overlay and search bar to inventories", "Enabled", "itemOverlay"),
             new ConfigToggle("Inventory", "Hide item overlay and show only search bar", "Disabled", "onlySearchBar"),
             new ConfigToggle("Inventory", "Add custom textures to crafted consumables", "Enabled", "customTexturesCraftedConsumables"),
+            new ConfigToggle("Inventory", "Middle click to search in trade market", "Enabled", "tradeMarketMiddleClickSearch"),
             new ConfigToggle("Misc", "Add profession highlighter to containers", "Enabled", "profHighlighter"),
             new ConfigToggle("Misc", "Copy chat messages by ctrl clicking them", "Enabled", "copyChatMessages"),
             new ConfigToggle("Misc", "Make Mob Health Bars More Readable", "Enabled", "readableHealth"),
@@ -46,6 +48,7 @@ public class ConfigsHandler {
             new ConfigToggle("Misc", "Bomb Bell Tracker (REQUIRES CHAMPION)", "Enabled", "bombBellTracker"),
             new ConfigToggle("Misc", "Bomb Bell Tracker - Click to Switch World", "Enabled", "bombBellSwitchWorld"),
             new ConfigToggle("Misc", "Add emotes button to emotes menu", "Enabled", "emotesButton"),
+            new ConfigToggle("Misc", "Show Season Rating Gaps on the Leaderboard", "Enabled", "seasonRatingLeaderboard"),
             new ConfigToggle("Locations", "Edit AvoMod Locations", "Edit", "locations")
     };
     public static void initializeConfigs() {

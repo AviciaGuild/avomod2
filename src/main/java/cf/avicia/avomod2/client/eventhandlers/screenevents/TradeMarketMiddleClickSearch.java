@@ -1,6 +1,7 @@
 package cf.avicia.avomod2.client.eventhandlers.screenevents;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.utils.Utils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionResult;
@@ -14,6 +15,7 @@ public class TradeMarketMiddleClickSearch {
     private static boolean executing = false;
 
     public static InteractionResult mouseClicked(double mouseX, double mouseY, int button, Slot clickedSlot, AbstractContainerMenu screenHandler) {
+        if (!ConfigsHandler.getConfigBoolean("tradeMarketMiddleClickSearch")) return InteractionResult.SUCCESS;
         if (Minecraft.getInstance().player == null || Minecraft.getInstance().gui.screen() == null ||
                 !Minecraft.getInstance().gui.screen().getTitle().getString().equals("\uDAFF\uDFE8\uE011") ||
                 Minecraft.getInstance().getConnection() == null ||
