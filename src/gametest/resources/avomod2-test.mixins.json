@@ -3,7 +3,9 @@
   "package": "cf.avicia.avomod2.test.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "GameRendererMixin"
+    "GameRendererMixin",
+    "TriggerChatEventsMixin",
+    "SendCommandMixin"
   ],
   "injectors": {
     "defaultRequire": 1

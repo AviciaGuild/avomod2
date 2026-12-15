@@ -6,7 +6,8 @@
   "environment": "client",
   "entrypoints": {
     "fabric-client-gametest": [
-      "cf.avicia.avomod2.test.AvoModClientGameTest"
+      "cf.avicia.avomod2.test.AvoModClientGameTest",
+      "cf.avicia.avomod2.test.WynntilsChatTabsGameTest"
     ]
   },
   "mixins": [
