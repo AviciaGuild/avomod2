@@ -103,6 +103,7 @@ public class AvoMod2Client implements ClientModInitializer {
             cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.onTick();
             GuildBankKeybind.onTick();
             GhostsKeybind.onTick();
+            cf.avicia.avomod2.client.eventhandlers.hudevents.AutoStream.onTick();
             TerritoryMenuKeybind.onTick();
             EmotesKeybind.onTick();
             TerritoryOutlineRenderer.onTick();

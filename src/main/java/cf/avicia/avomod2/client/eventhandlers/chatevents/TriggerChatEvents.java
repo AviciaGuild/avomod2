@@ -2,6 +2,7 @@ package cf.avicia.avomod2.client.eventhandlers.chatevents;
 
 import cf.avicia.avomod2.client.commands.subcommands.CongratulateCommand;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
+import cf.avicia.avomod2.client.eventhandlers.hudevents.AutoStream;
 import cf.avicia.avomod2.client.eventhandlers.hudevents.BombBellTracker;
 import cf.avicia.avomod2.client.eventhandlers.hudevents.WarDPS;
 import cf.avicia.avomod2.client.eventhandlers.hudevents.WarTracker;
@@ -25,6 +26,7 @@ public class TriggerChatEvents {
         GhostsKeybind.onMessage(message);
         cf.avicia.avomod2.client.renderer.totem.TotemTracker.onMessage(message);
         AutoSkipDialogue.onMessage(message);
+        AutoStream.onMessage(message); // before FilterMessages, which can hide the welcome banner it looks for
         message = FilterMessages.onMessage(message);
         if (message == null) {
             return null;
