@@ -11,7 +11,7 @@
     "CancelContainerCloseMixin",
     "ChatMouseClickedMixin",
     "ChatRenderMixin",
-    "EntityLabelRenderMixin",
+    "TextDisplayMixin",
     "InventoryMouseClickedMixin",
     "InventoryOverlayRenderMixin",
     "ItemRenderMixin",
