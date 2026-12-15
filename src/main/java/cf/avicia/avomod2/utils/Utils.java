@@ -217,8 +217,17 @@ public class Utils {
         return MessageType.OTHER;
     }
 
+    /** The chat box the HUD shows (Wynntils' wrapper when its chat tabs are on), as opposed to e.g. a Wynntils tab's own. */
+    public static boolean isMainChat(ChatComponent chat) {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.gui == null || mc.gui.hud == null || chat == mc.gui.hud.getChat();
+    }
+
     public static List<Integer> getVisibleMessagesByMessageIndex(int index) {
-        ChatComponent chatHud = Minecraft.getInstance().gui.hud.getChat();
+        return getVisibleMessagesByMessageIndex(Minecraft.getInstance().gui.hud.getChat(), index);
+    }
+
+    public static List<Integer> getVisibleMessagesByMessageIndex(ChatComponent chatHud, int index) {
         List<Integer> result = new ArrayList<>();
         int messageIndex = -1;
         for (int i = 0; i < chatHud.trimmedMessages.size(); i++) {
