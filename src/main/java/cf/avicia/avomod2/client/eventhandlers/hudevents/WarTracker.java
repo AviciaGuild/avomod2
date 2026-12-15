@@ -14,7 +14,7 @@ import java.awt.*;
 import java.util.*;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.BossEvent;
@@ -177,7 +177,7 @@ public class WarTracker {
         return InteractionResult.SUCCESS;
     }
 
-    public static void render(GuiGraphics drawContext) {
+    public static void render(GuiGraphicsExtractor drawContext) {
         if (ConfigsHandler.getConfigBoolean("disableAll")) return;
 
         if (ConfigsHandler.getConfigBoolean("displayWeeklyWarcount")) {

@@ -1,12 +1,13 @@
 package cf.avicia.avomod2.client.eventhandlers.hudevents;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.inventoryoverlay.gui.RegularButtonWidget;
 import cf.avicia.avomod2.inventoryoverlay.util.InventoryOverlayUtils;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -47,11 +48,11 @@ public class ProfessionHighlighter {
     public static void addProfessionButton(Screen screen, int scaledWidth, int scaledHeight) {
         if (ConfigsHandler.getConfigBoolean("disableAll") || !ConfigsHandler.getConfigBoolean("profHighlighter")) return;
         init(scaledWidth, scaledHeight);
-        Screens.getButtons(screen).add(buttonWidget);
+        Screens.getWidgets(screen).add(buttonWidget);
         ScreenMouseEvents.afterMouseClick(screen).register((screen1, click, doubled) -> {
             if (buttonWidget != null) {
                 buttonWidget.setFocused(false);
-                if (buttonWidget.isMouseOver(click.x(), click.y()) && click.button() == 1) {
+                if (buttonWidget.isMouseOver(click.x(), click.y()) && click.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
                     select(selectedProfIndex + PROFESSIONS.size() - 1);
                     AbstractWidget.playButtonClickSound(Minecraft.getInstance().getSoundManager());
                 }
@@ -68,7 +69,7 @@ public class ProfessionHighlighter {
     }
 
     /** Called from HandledScreen.render (see InventoryOverlayRenderMixin) so the highlights stay under tooltips. */
-    public static void render(Screen screen, Minecraft client, GuiGraphics drawContext) {
+    public static void render(Screen screen, Minecraft client, GuiGraphicsExtractor drawContext) {
         if (!(screen instanceof ContainerScreen containerScreen) || client.player == null || selectedProfIndex == 0
                 || ConfigsHandler.getConfigBoolean("disableAll") || !ConfigsHandler.getConfigBoolean("profHighlighter")) {
             return;

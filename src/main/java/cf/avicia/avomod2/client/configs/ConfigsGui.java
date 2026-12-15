@@ -1,7 +1,8 @@
 package cf.avicia.avomod2.client.configs;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
@@ -28,7 +29,7 @@ public class ConfigsGui extends Screen {
     public EditBox searchTextField;
 //    public boolean textFieldIsFocused = false;
 
-    public GuiGraphics drawContext;
+    public GuiGraphicsExtractor drawContext;
 
     public ConfigsGui() {
         super(Component.nullToEmpty("AvoMod Configs"));
@@ -37,16 +38,19 @@ public class ConfigsGui extends Screen {
 //    private final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
 
     @Override
-    public void render(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor drawContext) {
+        int mouseX = drawContext.mouseX();
+        int mouseY = drawContext.mouseY();
+        float delta = drawContext.partialTicks();
         this.drawContext = drawContext;
 //        // Makes blur
-//        this.renderBackground(drawContext, mouseX, mouseY, delta);
+//        this.extractBackground(drawContext);
         drawContext.pose().pushMatrix();
         drawContext.pose().scale(2.0F, 2.0F, drawContext.pose());
-        drawContext.drawCenteredString(font, "AvoMod Configs", this.width / 4, 10, 0x1B33CF);
+        drawContext.centeredText(font, "AvoMod Configs", this.width / 4, 10, 0x1B33CF);
         drawContext.pose().popMatrix();
 
-        Screens.getButtons(this).clear();
+        Screens.getWidgets(this).clear();
 
         this.textFieldsList = new ArrayList<>();
 
@@ -70,15 +74,15 @@ public class ConfigsGui extends Screen {
 
         try {
             for (Renderable drawable : this.renderables) {
-                drawable.render(drawContext, mouseX, mouseY, delta);
+                drawable.extractRenderState(drawContext);
             }
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
 
-    public void drawSections(GuiGraphics drawContext, ArrayList<ConfigsSection> sectionsList) {
-        drawContext.vLine(this.width / 16 + 110, startingHeight - 10, this.height - 10, Color.WHITE.getRGB());
+    public void drawSections(GuiGraphicsExtractor drawContext, ArrayList<ConfigsSection> sectionsList) {
+        drawContext.verticalLine(this.width / 16 + 110, startingHeight - 10, this.height - 10, Color.WHITE.getRGB());
         ArrayList<ConfigsSection> sectionsToShow = new ArrayList<>(sectionsList.subList(scrollSections, Math.min(scrollSections + (this.height - startingHeight) / (settingLineHeight + settingHeight), sectionsList.size())));
 
         for (ConfigsSection configsSection : sectionsToShow) {
@@ -87,13 +91,13 @@ public class ConfigsGui extends Screen {
         }
 
         if (sectionsToShow.size() == 0) {
-            drawContext.drawString(font, Component.nullToEmpty("[No Settings Found]"), this.width / 16 + 118, startingHeight, new Color(127, 127, 127).getRGB());
+            drawContext.text(font, Component.nullToEmpty("[No Settings Found]"), this.width / 16 + 118, startingHeight, new Color(127, 127, 127).getRGB());
         }
 
         if (sectionsToShow.size() < sectionsList.size()) { // if not all configs fit on screen
             double segmentHeight = (double) ((height / 16 * 15) - startingHeight) / sectionsList.size();
-            drawContext.vLine(this.width / 16 * 15 + 5, startingHeight, height / 16 * 15, Color.DARK_GRAY.getRGB());
-            drawContext.vLine(this.width / 16 * 15 + 5, startingHeight + (int) (segmentHeight * scrollSections), startingHeight + (int) (segmentHeight * (scrollSections + sectionsToShow.size())), new Color(32, 110, 225).getRGB());
+            drawContext.verticalLine(this.width / 16 * 15 + 5, startingHeight, height / 16 * 15, Color.DARK_GRAY.getRGB());
+            drawContext.verticalLine(this.width / 16 * 15 + 5, startingHeight + (int) (segmentHeight * scrollSections), startingHeight + (int) (segmentHeight * (scrollSections + sectionsToShow.size())), new Color(32, 110, 225).getRGB());
         }
 
         addCategories(categories);
@@ -102,7 +106,7 @@ public class ConfigsGui extends Screen {
     // sets the selected category
     public void setCategory(String title) {
         scrollSections = 0;
-        Screens.getButtons(this).clear();
+        Screens.getWidgets(this).clear();
         this.textFieldsList = new ArrayList<>();
         addCategories(categories);
         if (title == null) {
@@ -195,7 +199,7 @@ public class ConfigsGui extends Screen {
         searchTextField.keyPressed(keyInput);
 
 
-        if (keyInput.input() == 15) {
+        if (keyInput.input() == InputConstants.KEY_TAB) {
             if (keyInput.hasShiftDown()) {
                 previousCategory();
             } else {
@@ -206,15 +210,15 @@ public class ConfigsGui extends Screen {
     }
 
     public void addButton(ConfigsButton button) {
-        if (!Screens.getButtons(this).contains(button)) {
-            Screens.getButtons(this).add(button);
+        if (!Screens.getWidgets(this).contains(button)) {
+            Screens.getWidgets(this).add(button);
         }
     }
 
     public void addCategories(List<ConfigsCategory> categories) {
         for (ConfigsCategory category : categories)
-            if (!Screens.getButtons(this).contains(category)) {
-                Screens.getButtons(this).add(category);
+            if (!Screens.getWidgets(this).contains(category)) {
+                Screens.getWidgets(this).add(category);
             }
     }
 
@@ -223,8 +227,8 @@ public class ConfigsGui extends Screen {
     }
 
     public void addTextFieldToButtonList(EditBox textField) {
-        if (!Screens.getButtons(this).contains(textField)) {
-            Screens.getButtons(this).add(textField);
+        if (!Screens.getWidgets(this).contains(textField)) {
+            Screens.getWidgets(this).add(textField);
         }
     }
 
@@ -280,7 +284,7 @@ public class ConfigsGui extends Screen {
                 scrollSections = totalSections.get(selectedCategory).size() - settingsOnScreen;
         }
 
-        Screens.getButtons(this).clear();
+        Screens.getWidgets(this).clear();
         this.textFieldsList = new ArrayList<>();
         addCategories(categories);
 

@@ -1,10 +1,11 @@
 package cf.avicia.avomod2.client.eventhandlers.screenevents;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import cf.avicia.avomod2.utils.Utils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -13,10 +14,10 @@ public class TradeMarketMiddleClickSearch {
     private static boolean executing = false;
 
     public static InteractionResult mouseClicked(double mouseX, double mouseY, int button, Slot clickedSlot, AbstractContainerMenu screenHandler) {
-        if (Minecraft.getInstance().player == null || Minecraft.getInstance().screen == null ||
-                !Minecraft.getInstance().screen.getTitle().getString().equals("\uDAFF\uDFE8\uE011") ||
+        if (Minecraft.getInstance().player == null || Minecraft.getInstance().gui.screen() == null ||
+                !Minecraft.getInstance().gui.screen().getTitle().getString().equals("\uDAFF\uDFE8\uE011") ||
                 Minecraft.getInstance().getConnection() == null ||
-                button != 2 || clickedSlot == null) {
+                button != InputConstants.MOUSE_BUTTON_MIDDLE || clickedSlot == null) {
             return InteractionResult.SUCCESS;
         }
         String name = Utils.getUnformattedString(clickedSlot.getItem().getHoverName().getString());
@@ -32,7 +33,7 @@ public class TradeMarketMiddleClickSearch {
                     screenHandler,
                     (short) 47,
                     (byte) 0,
-                    ClickType.PICKUP,
+                    ContainerInput.PICKUP,
                     searchItem
             );
 

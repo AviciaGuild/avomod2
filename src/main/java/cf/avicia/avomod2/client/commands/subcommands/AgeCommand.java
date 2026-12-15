@@ -4,7 +4,7 @@ import cf.avicia.avomod2.client.commands.CommandFeedback;
 import cf.avicia.avomod2.utils.Utils;
 import cf.avicia.avomod2.webrequests.aviciaapi.UpTimes;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.network.chat.Component;
 
@@ -13,8 +13,8 @@ import static com.mojang.brigadier.arguments.StringArgumentType.word;
 
 public class AgeCommand {
     public static LiteralArgumentBuilder<FabricClientCommandSource> command(String commandName) {
-        return ClientCommandManager.literal(commandName)
-                .then(ClientCommandManager.argument("world", word())
+        return ClientCommands.literal(commandName)
+                .then(ClientCommands.argument("world", word())
                         .executes(context -> {
                             String world = Utils.getFormattedWorld(getString(context, "world"));
                             Thread thread = new Thread(() -> {

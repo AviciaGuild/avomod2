@@ -4,7 +4,7 @@ import cf.avicia.avomod2.utils.BeaconManager;
 import cf.avicia.avomod2.utils.Coordinates;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
@@ -14,13 +14,13 @@ import net.minecraft.network.chat.MutableComponent;
 /** /am beacon: lists AvoMod's active beacons with clear links; /am beacon clear removes the item beacon. */
 public class BeaconCommand {
     public static LiteralArgumentBuilder<FabricClientCommandSource> command(String commandName) {
-        return ClientCommandManager.literal(commandName)
-                .then(ClientCommandManager.literal("clear").executes(context -> {
+        return ClientCommands.literal(commandName)
+                .then(ClientCommands.literal("clear").executes(context -> {
                     BeaconManager.clearItemBeacon();
                     send(context, Component.literal("Item beacon cleared").withStyle(ChatFormatting.GRAY));
                     return 1;
                 }))
-                .then(ClientCommandManager.literal("clearcompass").executes(context -> {
+                .then(ClientCommands.literal("clearcompass").executes(context -> {
                     BeaconManager.compassLocation = null;
                     BeaconManager.compassTerritory = null;
                     send(context, Component.literal("Compass beacon cleared").withStyle(ChatFormatting.GRAY));

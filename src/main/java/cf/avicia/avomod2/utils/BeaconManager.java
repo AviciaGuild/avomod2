@@ -2,12 +2,11 @@ package cf.avicia.avomod2.utils;
 
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BeaconRenderer;
 import net.minecraft.network.chat.Component;
 import java.awt.*;
@@ -42,8 +41,8 @@ public class BeaconManager {
         if (itemBeaconLocation == null || client.player == null) return;
         double dx = itemBeaconLocation.x() - client.player.getX(), dz = itemBeaconLocation.z() - client.player.getZ();
         if (Math.sqrt(dx * dx + dz * dz) <= Math.max(itemBeaconRadius, 4) + 4) {
-            client.player.displayClientMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
-                    .append(Component.literal("Arrived at " + itemBeaconTitle + ", beacon cleared").withStyle(ChatFormatting.GRAY)), false);
+            client.player.sendSystemMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
+                    .append(Component.literal("Arrived at " + itemBeaconTitle + ", beacon cleared").withStyle(ChatFormatting.GRAY)));
             // Only the beam: a totem recommendation stays visible once you're there (cleared with /am beacon clear).
             itemBeaconLocation = null;
             itemBeaconTitle = null;
@@ -62,11 +61,10 @@ public class BeaconManager {
     public static Coordinates soonestTerritoryLocation = null;
     public static String soonestTerritory = null;
 
-    public static void drawBeamWithTitle(WorldRenderContext ctx, Coordinates loc, Color color, String title) {
-        PoseStack matrices = ctx.matrices();
-        Camera camera = ctx.gameRenderer().getMainCamera();
-        MultiBufferSource vertexConsumerProvider = ctx.consumers();
-        if (camera == null || vertexConsumerProvider == null || Minecraft.getInstance().player == null) return;
+    public static void drawBeamWithTitle(LevelSubmitContext ctx, Coordinates loc, Color color, String title) {
+        PoseStack matrices = ctx.poseStack();
+        Camera camera = ctx.gameRenderer().mainCamera();
+        if (camera == null || Minecraft.getInstance().player == null) return;
 
         double titleDeltaX = loc.x() - camera.position().x, beaconDeltaX = loc.x() - camera.position().x;
         double titleDeltaY = 0, beaconDeltaY = -300;
@@ -89,14 +87,14 @@ public class BeaconManager {
         matrices.translate(beaconDeltaX, beaconDeltaY, beaconDeltaZ);
         // (matrices, queue, texture, scale, animation time, beam start y, height, color, solid radius, glow radius).
         // The arguments used to be passed in an older order, which drew a beam of height 0.
-        float animationTime = camera.entity().tickCount + camera.getPartialTickTime();
-        BeaconRenderer.submitBeaconBeam(matrices, ctx.commandQueue(), BeaconRenderer.BEAM_LOCATION, 1.0F, animationTime,
+        float animationTime = camera.entity().tickCount + camera.getCameraEntityPartialTicks(Minecraft.getInstance().getDeltaTracker());
+        BeaconRenderer.submitBeaconBeam(matrices, ctx.submitNodeCollector(), BeaconRenderer.BEAM_LOCATION, 1.0F, animationTime,
                 0, BeaconRenderer.MAX_RENDER_Y, color.getRGB(), 0.2F, 0.25F);
         matrices.popPose();
 
         matrices.pushPose();
         matrices.translate(titleDeltaX, titleDeltaY, titleDeltaZ);
-        matrices.mulPose(camera.rotation());
+        matrices.rotate(camera.rotation());
         matrices.scale(0.05F, -0.05F, 0.05F); // twice the vanilla label size (it floats 12 blocks away); positive X: a mirrored label faces away from the camera and is culled
 
         // Text goes through the render command queue too (the immediate buffers aren't drawn at this point), and colours
@@ -106,16 +104,16 @@ public class BeaconManager {
         int background = 0x40000000;
         if (title != null) {
             Component titleText = Component.literal(title);
-            ctx.commandQueue().submitText(matrices, -textRenderer.width(titleText) / 2f, 0f, titleText.getVisualOrderText(), false,
+            ctx.submitNodeCollector().submitText(matrices, -textRenderer.width(titleText) / 2f, 0f, titleText.getVisualOrderText(), false,
                     Font.DisplayMode.SEE_THROUGH, fullBright, 0xFFFFFFFF, background, 0);
         }
         Component distance = Component.literal(Math.round(dist) + "m").withStyle(ChatFormatting.YELLOW);
-        ctx.commandQueue().submitText(matrices, -textRenderer.width(distance) / 2f, -10f, distance.getVisualOrderText(), false,
+        ctx.submitNodeCollector().submitText(matrices, -textRenderer.width(distance) / 2f, -10f, distance.getVisualOrderText(), false,
                 Font.DisplayMode.SEE_THROUGH, fullBright, 0xFFFFFFFF, background, 0);
         matrices.popPose();
     }
 
-    public static void onWorldRender(WorldRenderContext ctx) {
+    public static void onWorldRender(LevelSubmitContext ctx) {
         if (ConfigsHandler.getConfigBoolean("disableAll")) return;
         if (compassLocation != null) {
             drawBeamWithTitle(ctx, compassLocation, new Color(0, 50, 150, 255), compassTerritory);

@@ -3,7 +3,7 @@ package cf.avicia.avomod2.client.eventhandlers.screenevents;
 import cf.avicia.avomod2.client.AvoMod2Client;
 import cf.avicia.avomod2.utils.WynnChat;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.impl.client.keybinding.KeyBindingRegistryImpl;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -23,7 +23,7 @@ public class GhostsKeybind {
 
     public static void init() {
         keyBinding = new KeyMapping("Toggle ghosts (all/none)", InputConstants.UNKNOWN.getValue(), AvoMod2Client.avomodCategory);
-        KeyBindingRegistryImpl.registerKeyBinding(keyBinding);
+        KeyMappingHelper.registerKeyMapping(keyBinding);
     }
 
     public static void onTick() {

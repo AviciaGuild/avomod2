@@ -3,6 +3,7 @@ package cf.avicia.avomod2.inventoryoverlay.item;
 import cf.avicia.avomod2.inventoryoverlay.util.InventoryOverlayUtils;
 import java.util.*;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -128,25 +129,30 @@ public class WynnItem {
         return typeStr == null ? 100 : ITEM_TYPE_ORDER.getOrDefault(typeStr, 100);
     }
 
+    private static int rgb(ChatFormatting formatting) {
+        TextColor color = TextColor.fromLegacyFormat(formatting);
+        return color == null ? 0xFFFFFF : color.getValue();
+    }
+
     public int getBackgroundColor() {
         if (this.type != null && !this.type.equals("ingredient") && !this.type.equals("material")) {
-            return getNameFormatting().getColor();
+            return rgb(getNameFormatting());
         }
         if (tier == null) {
-            return ChatFormatting.GRAY.getColor();
+            return rgb(ChatFormatting.GRAY);
         }
         switch (tier) {
             case "TIER_1" -> {
-                return ChatFormatting.WHITE.getColor();
+                return rgb(ChatFormatting.WHITE);
             }
             case "TIER_2" -> {
-                return ChatFormatting.YELLOW.getColor();
+                return rgb(ChatFormatting.YELLOW);
             }
             case "TIER_3" -> {
-                return ChatFormatting.GOLD.getColor();
+                return rgb(ChatFormatting.GOLD);
             }
             default -> {
-                return ChatFormatting.GRAY.getColor();
+                return rgb(ChatFormatting.GRAY);
             }
         }
     }

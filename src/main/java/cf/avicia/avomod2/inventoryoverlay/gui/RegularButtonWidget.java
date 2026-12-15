@@ -1,7 +1,8 @@
 package cf.avicia.avomod2.inventoryoverlay.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -29,7 +30,7 @@ public class RegularButtonWidget extends Button {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
-        if (this.active && this.visible && onRightClickPress != null && click.button() == 1) {
+        if (this.active && this.visible && onRightClickPress != null && click.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             playButtonClickSound(Minecraft.getInstance().getSoundManager());
             onRightClickPress.onPress(this);
         }
@@ -38,12 +39,15 @@ public class RegularButtonWidget extends Button {
 
 
     @Override
-    protected void renderContents(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
+    protected void extractContents(GuiGraphicsExtractor drawContext) {
+        int mouseX = drawContext.mouseX();
+        int mouseY = drawContext.mouseY();
+        float delta = drawContext.partialTicks();
         drawContext.fill(getX(), getY(), getX() + width, getY() + 1, 0xFFFFFFFF);
         drawContext.fill(getX() + width - 1, getY(), getX() + width, getY() + 20, 0xFFFFFFFF);
         drawContext.fill(getX(), getY(), getX() + 1, getY() + 20, 0xFFFFFFFF);
         drawContext.fill(getX(), getY() + 19, getX() + width, getY() + 20, 0xFFFFFFFF);
 
-        this.renderScrollingStringOverContents(drawContext.textRenderer(), this.getMessage(), 0);
+        this.extractScrollingStringOverContents(drawContext.textRenderer(), this.getMessage(), 0);
     }
 }

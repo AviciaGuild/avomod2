@@ -9,12 +9,16 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
+import org.lwjgl.sdl.SDLMouse;
+
+import java.nio.FloatBuffer;
 
 import java.time.Instant;
 import java.util.*;
@@ -37,23 +41,31 @@ public class Utils {
         return (minutes >= 1 ? minutes + "m " : "") + seconds + "s";
     }
 
+    /** Splits a component into styled literal pieces (replacement for Component.toFlatList, removed in 26.x). */
+    public static List<Component> toFlatList(Component component, Style parentStyle) {
+        List<Component> pieces = new ArrayList<>();
+        component.visitUnbounded((style, string) -> {
+            if (!string.isEmpty()) pieces.add(Component.literal(string).withStyle(style));
+            return Optional.empty();
+        }, parentStyle);
+        return pieces;
+    }
+
     public static boolean isMouseDown(int button) {
-        return GLFW.glfwGetMouseButton(
-                Minecraft.getInstance().getWindow().handle(),
-                button
-        ) == GLFW.GLFW_PRESS;
+        // SDL button numbers start at 1; the state is a bit mask with bit (button - 1) set while held.
+        return (SDLMouse.SDL_GetMouseState((FloatBuffer) null, (FloatBuffer) null) & (1 << (button - 1))) != 0;
     }
 
     public static boolean isKeyDown(int keyCode) {
-        return GLFW.glfwGetKey(Minecraft.getInstance().getWindow().handle(), keyCode) == 1;
+        return InputConstants.isKeyDown(keyCode);
     }
 
     public static boolean isShiftDown() {
-        return isKeyDown(GLFW.GLFW_KEY_LEFT_SHIFT) || isKeyDown(GLFW.GLFW_KEY_RIGHT_SHIFT);
+        return isKeyDown(InputConstants.KEY_LSHIFT) || isKeyDown(InputConstants.KEY_RSHIFT);
     }
 
     public static boolean isCtrlDown() {
-        return isKeyDown(GLFW.GLFW_KEY_LEFT_CONTROL) || isKeyDown(GLFW.GLFW_KEY_RIGHT_CONTROL);
+        return isKeyDown(InputConstants.KEY_LCONTROL) || isKeyDown(InputConstants.KEY_RCONTROL);
     }
 
     public static String getFormattedWorld(String world) {
@@ -206,7 +218,7 @@ public class Utils {
     }
 
     public static List<Integer> getVisibleMessagesByMessageIndex(int index) {
-        ChatComponent chatHud = Minecraft.getInstance().gui.getChat();
+        ChatComponent chatHud = Minecraft.getInstance().gui.hud.getChat();
         List<Integer> result = new ArrayList<>();
         int messageIndex = -1;
         for (int i = 0; i < chatHud.trimmedMessages.size(); i++) {
@@ -223,7 +235,7 @@ public class Utils {
 
     public static Component getChatMessageAt(double mouseX, double mouseY) {
         Minecraft client = Minecraft.getInstance();
-        ChatComponent chatHud = client.gui.getChat();
+        ChatComponent chatHud = client.gui.hud.getChat();
 
         int windowHeight = client.getWindow().getGuiScaledHeight();
 
@@ -267,7 +279,7 @@ public class Utils {
     }
 
 
-    public static void sendClickPacket(AbstractContainerMenu screenHandler, short slot, byte button, ClickType slotActionType, ItemStack itemStack) {
+    public static void sendClickPacket(AbstractContainerMenu screenHandler, short slot, byte button, ContainerInput slotActionType, ItemStack itemStack) {
         if (Minecraft.getInstance().getConnection() != null) {
             Minecraft.getInstance().getConnection().send(
                     new ServerboundContainerClickPacket(

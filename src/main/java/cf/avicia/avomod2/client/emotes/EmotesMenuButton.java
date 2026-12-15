@@ -15,8 +15,8 @@ public class EmotesMenuButton {
         final int rowHeight = 18;
         final double rowHeightAdjustment = Math.floor(((rows - 3) * -0.5) * rowHeight);
         int topLeftY = (int) ((scaledHeight / 2) - rowHeightAdjustment - (rows - 1) * rowHeight - 12);
-        Screens.getButtons(screen).add(new RegularButtonWidget((scaledWidth / 2) - 90 - 40, topLeftY, 40, 20, Component.nullToEmpty("Config"), button -> {
-            Minecraft.getInstance().setScreen(new EmotesConfigGui(EmotesKeybind.keyBinding));
+        Screens.getWidgets(screen).add(new RegularButtonWidget((scaledWidth / 2) - 90 - 40, topLeftY, 40, 20, Component.nullToEmpty("Config"), button -> {
+            Minecraft.getInstance().gui.setScreen(new EmotesConfigGui(EmotesKeybind.keyBinding));
         }));
     }
 }

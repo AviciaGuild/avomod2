@@ -3,11 +3,9 @@ package cf.avicia.avomod2.client.eventhandlers.hudevents;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import com.mojang.blaze3d.platform.Window;
 import java.awt.*;
-import java.lang.reflect.Field;
 import java.util.Arrays;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 public class AuraHandler {
@@ -44,7 +42,7 @@ public class AuraHandler {
         lastAura = currentTime;
     }
 
-    public static void render(GuiGraphics drawContext) {
+    public static void render(GuiGraphicsExtractor drawContext) {
         if (!ConfigsHandler.getConfigBoolean("auraPing")) return;
 
         onRenderTick();
@@ -57,7 +55,7 @@ public class AuraHandler {
             drawContext.pose().pushMatrix();
             drawContext.pose().scale(6.0F, 6.0F, drawContext.pose());
             Window window = Minecraft.getInstance().getWindow();
-            drawContext.drawString(Minecraft.getInstance().font, Component.nullToEmpty(remainingTimer), window.getGuiScaledWidth() / 12 - Minecraft.getInstance().font.width(remainingTimer) / 3, window.getGuiScaledHeight() / 12 - 10, Color.CYAN.getRGB());
+            drawContext.text(Minecraft.getInstance().font, Component.nullToEmpty(remainingTimer), window.getGuiScaledWidth() / 12 - Minecraft.getInstance().font.width(remainingTimer) / 3, window.getGuiScaledHeight() / 12 - 10, Color.CYAN.getRGB());
             drawContext.pose().popMatrix();
 
             if (currentTime - firstAura < 400) {
@@ -79,20 +77,9 @@ public class AuraHandler {
 
     private static void onRenderTick() {
         try {
-            Gui inGameHud = Minecraft.getInstance().gui;
-            Field subtitleField = null;
-            for (Field declaredField : inGameHud.getClass().getDeclaredFields()) {
-                if (declaredField.getName().equals("subtitle") || declaredField.getName().equals("field_2039")) {
-                    subtitleField = declaredField;
-                }
-            }
-            if (subtitleField != null) {
-                subtitleField.setAccessible(true);
-                Component subtitle = (Component) subtitleField.get(inGameHud);
-                if (subtitle == null) return;
-                if (subtitle.getString().contains("Aura")) {
-                    auraPinged();
-                }
+            Component subtitle = Minecraft.getInstance().gui.hud.subtitle; // access-widened
+            if (subtitle != null && subtitle.getString().contains("Aura")) {
+                auraPinged();
             }
         } catch (Exception e) {
             e.printStackTrace();

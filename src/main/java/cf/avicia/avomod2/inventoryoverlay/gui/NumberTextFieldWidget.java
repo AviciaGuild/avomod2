@@ -3,7 +3,7 @@ package cf.avicia.avomod2.inventoryoverlay.gui;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
@@ -24,10 +24,13 @@ public class NumberTextFieldWidget extends EditBox {
     }
 
     @Override
-    public void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
 //        context.getMatrices().pushMatrix();
 //        context.getMatrices().translate(0f, 0f, 200f);
-        super.renderWidget(context, mouseX, mouseY, delta);
+        super.extractWidgetRenderState(context);
 //        context.getMatrices().popMatrix();
     }
 

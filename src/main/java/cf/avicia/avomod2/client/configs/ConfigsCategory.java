@@ -2,7 +2,7 @@ package cf.avicia.avomod2.client.configs;
 
 import java.awt.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.MutableComponent;
@@ -33,12 +33,15 @@ public class ConfigsCategory extends Button {
 
 
     @Override
-    protected void renderContents(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
+    protected void extractContents(GuiGraphicsExtractor drawContext) {
+        int mouseX = drawContext.mouseX();
+        int mouseY = drawContext.mouseY();
+        float delta = drawContext.partialTicks();
         int color = 0xBBBBBB;
 
         if (hasSearchItem) {
             int width = Minecraft.getInstance().font.width(title);
-            drawContext.hLine(x + 48 - width / 2, x + 52 + width / 2, y + 16, Color.WHITE.getRGB());
+            drawContext.horizontalLine(x + 48 - width / 2, x + 52 + width / 2, y + 16, Color.WHITE.getRGB());
 
             color = 0xFFFFFF;
         }
@@ -54,6 +57,6 @@ public class ConfigsCategory extends Button {
 
         MutableComponent text = net.minecraft.network.chat.Component.literal(title);
         text.setStyle(Style.EMPTY.withColor(color));
-        this.renderScrollingStringOverContents(drawContext.textRenderer(), text, 0);
+        this.extractScrollingStringOverContents(drawContext.textRenderer(), text, 0);
     }
 }

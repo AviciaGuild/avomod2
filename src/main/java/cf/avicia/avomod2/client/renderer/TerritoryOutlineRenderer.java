@@ -13,12 +13,12 @@ import cf.avicia.avomod2.utils.TerritoryData;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.impl.client.keybinding.KeyBindingRegistryImpl;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
@@ -37,7 +37,7 @@ public class TerritoryOutlineRenderer {
 
     public static void initKeybind() {
         keyBinding = new KeyMapping("Toggle territory highlights", InputConstants.KEY_COMMA, AvoMod2Client.avomodCategory);
-        KeyBindingRegistryImpl.registerKeyBinding(keyBinding);
+        KeyMappingHelper.registerKeyMapping(keyBinding);
     }
 
     public static void onTick() {
@@ -45,11 +45,11 @@ public class TerritoryOutlineRenderer {
 
         if (keyBinding.consumeClick()) {
             showOutline = !showOutline;
-            Minecraft.getInstance().gui.getChat().addMessage(Component.nullToEmpty(showOutline ? "§7Territory outlines §aEnabled" : "§7Territory outlines §cDisabled"));
+            Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.nullToEmpty(showOutline ? "§7Territory outlines §aEnabled" : "§7Territory outlines §cDisabled"));
         }
     }
 
-    public static void renderOutline(WorldRenderContext context) {
+    public static void renderOutline(LevelSubmitContext context) {
         if (!showOutline && BeaconManager.soonestTerritory == null) {
             return;
         }
@@ -101,7 +101,7 @@ public class TerritoryOutlineRenderer {
                 }
 
 //                // Render "Carpet" or "Floor" at block surface, in patches at a time
-//                MatrixStack matrixStack = context.matrices();
+//                MatrixStack matrixStack = context.poseStack();
 //                ClientWorld world = context.gameRenderer().getClient().world;
 //                if (world == null) {
 //                    return;
@@ -269,7 +269,7 @@ public class TerritoryOutlineRenderer {
         Gizmos.rect(d, c, b, a, GizmoStyle.fill(color));
     }
 
-    public static void renderText(GuiGraphics drawContext) {
+    public static void renderText(GuiGraphicsExtractor drawContext) {
         getElementsToDraw().draw(drawContext);
     }
 

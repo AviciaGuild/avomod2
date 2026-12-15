@@ -4,7 +4,7 @@ import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.core.CustomFile;
 import com.google.gson.JsonObject;
 import java.util.Map;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.input.InputWithModifiers;
 
@@ -32,12 +32,15 @@ public class ResetLocationsButton extends Button {
     }
 
     @Override
-    protected void renderContents(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+    protected void extractContents(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float deltaTicks = context.partialTicks();
         context.fill(getX(), getY(), getX() + width, getY() + 1, 0xFFFFFFFF);
         context.fill(getX() + width - 1, getY(), getX() + width, getY() + 20, 0xFFFFFFFF);
         context.fill(getX(), getY(), getX() + 1, getY() + 20, 0xFFFFFFFF);
         context.fill(getX(), getY() + 19, getX() + width, getY() + 20, 0xFFFFFFFF);
 
-        this.renderScrollingStringOverContents(context.textRenderer(), this.getMessage(), 0);
+        this.extractScrollingStringOverContents(context.textRenderer(), this.getMessage(), 0);
     }
 }

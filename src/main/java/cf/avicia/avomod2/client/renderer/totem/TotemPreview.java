@@ -5,12 +5,12 @@ import cf.avicia.avomod2.inventoryoverlay.item.DroppedBy;
 import cf.avicia.avomod2.inventoryoverlay.item.WynnItem;
 import cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.fabricmc.fabric.impl.client.keybinding.KeyBindingRegistryImpl;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
@@ -63,7 +63,7 @@ public final class TotemPreview {
 
     public static void initKeybind() {
         keyBinding = new KeyMapping("Toggle Mob Totem preview", InputConstants.UNKNOWN.getValue(), AvoMod2Client.avomodCategory);
-        KeyBindingRegistryImpl.registerKeyBinding(keyBinding);
+        KeyMappingHelper.registerKeyMapping(keyBinding);
     }
 
     /** Toggles the preview anywhere (/am totem preview, keybind). Returns the new state. */
@@ -85,8 +85,8 @@ public final class TotemPreview {
             while (keyBinding.consumeClick()) {
                 boolean on = toggle();
                 if (client.player != null) {
-                    client.player.displayClientMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
-                            .append(Component.literal("Mob Totem preview " + (on ? "on" : "off")).withStyle(ChatFormatting.GRAY)), false);
+                    client.player.sendSystemMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
+                            .append(Component.literal("Mob Totem preview " + (on ? "on" : "off")).withStyle(ChatFormatting.GRAY)));
                 }
             }
         }
@@ -174,7 +174,7 @@ public final class TotemPreview {
     }
 
     /** Rings and spot circles (AFTER_ENTITIES, gizmos). */
-    public static void render(WorldRenderContext ctx) {
+    public static void render(LevelSubmitContext ctx) {
         Minecraft client = Minecraft.getInstance();
         if (preview == null || client.level == null) return;
         ClientLevel world = client.level;
@@ -190,7 +190,7 @@ public final class TotemPreview {
     }
 
     /** Labels over placed totems (BEFORE_ENTITIES, text goes through the render command queue). */
-    public static void renderLabels(WorldRenderContext ctx) {
+    public static void renderLabels(LevelSubmitContext ctx) {
         for (int i = 0; i < placed.size(); i++) {
             Coverage c = placed.get(i);
             TotemTracker.Placed totem = placedTotems.get(i);
@@ -206,7 +206,7 @@ public final class TotemPreview {
      * The preview as a movable HUD element (key "totemPreview", "Edit AvoMod Locations"): a title line, then one line
      * per mob with what it drops, e.g. "2 Plasmatic Shellwalker · Glowing Shell, Plasma Goo".
      */
-    public static void renderHud(GuiGraphics context) {
+    public static void renderHud(GuiGraphicsExtractor context) {
         Minecraft client = Minecraft.getInstance();
         if (preview == null || client.player == null) return;
         getElementsToDraw(previewLines(preview)).draw(context);

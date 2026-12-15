@@ -9,14 +9,14 @@ import com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Tuple;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.datafixers.util.Pair;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.awt.*;
 import java.util.ArrayList;
@@ -28,7 +28,7 @@ public class EmotesGui extends Screen {
     private final KeyMapping keyBinding;
     private final Button configButton;
     public final static int squareCount = 8;
-    private final List<Tuple<Integer, Integer>> squarePositions = new ArrayList<>();
+    private final List<Pair<Integer, Integer>> squarePositions = new ArrayList<>();
 
     public static final int squareSize = 60; // size of each emote square
     public static final int radius = 100; // distance from center to square center
@@ -39,9 +39,9 @@ public class EmotesGui extends Screen {
         super(Component.nullToEmpty("Emotes"));
         this.keyBinding = keyBinding;
         configButton =  new RegularButtonWidget(0, 0, 100, 20, Component.nullToEmpty("Configure"), button -> {
-            Minecraft.getInstance().setScreen(new EmotesConfigGui(this.keyBinding));
+            Minecraft.getInstance().gui.setScreen(new EmotesConfigGui(this.keyBinding));
         });
-        Screens.getButtons(this).add(configButton);
+        Screens.getWidgets(this).add(configButton);
     }
 
     public static void updateFromConfig() {
@@ -62,8 +62,11 @@ public class EmotesGui extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
+        super.extractRenderState(context);
 
         final int middleX = width / 2;
         final int middleY = height / 2;
@@ -74,32 +77,32 @@ public class EmotesGui extends Screen {
                 double angle = Math.toRadians(i * ((double) 360 / squareCount)); // 8 directions, every 45 degrees
                 int x = (int) (middleX + radius * Math.cos(angle));
                 int y = (int) (middleY + radius * Math.sin(angle));
-                squarePositions.add(new Tuple<>(x, y));
+                squarePositions.add(new Pair<>(x, y));
             }
         }
 
         // Draw the emote squares
         for (int i = 0; i < squarePositions.size(); i++) {
-            Tuple<Integer, Integer> pos = squarePositions.get(i);
-            int squareX = pos.getA() - squareSize / 2;
-            int squareY = pos.getB() - squareSize / 2;
+            Pair<Integer, Integer> pos = squarePositions.get(i);
+            int squareX = pos.getFirst() - squareSize / 2;
+            int squareY = pos.getSecond() - squareSize / 2;
 
             context.fill(squareX, squareY, squareX + squareSize, squareY + squareSize, (getActiveEmoji(mouseX, mouseY, middleX, middleY)) == i ? Color.GRAY.getRGB() : Color.BLACK.getRGB());
 
             // Draw centered emote text
-            context.drawCenteredString(
+            context.centeredText(
                     font,
                     Component.nullToEmpty(emotes.get(i)),
-                    pos.getA(),
-                    pos.getB() - 4,
+                    pos.getFirst(),
+                    pos.getSecond() - 4,
                     Color.WHITE.getRGB()
             );
             // Draw emote number
-            context.drawCenteredString(
+            context.centeredText(
                     font,
                     Component.nullToEmpty(Integer.toString(i + 1)),
-                    pos.getA() - squareSize / 2 + 6,
-                    pos.getB() - squareSize / 2 + 4,
+                    pos.getFirst() - squareSize / 2 + 6,
+                    pos.getSecond() - squareSize / 2 + 4,
                     Color.WHITE.getRGB()
             );
         }
@@ -116,8 +119,8 @@ public class EmotesGui extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent input) {
-        if (input.input() >= GLFW.GLFW_KEY_1 && input.input() <= GLFW.GLFW_KEY_8) {
-            executeEmote(input.input() - GLFW.GLFW_KEY_1);
+        if (input.input() >= InputConstants.KEY_1 && input.input() <= InputConstants.KEY_8) {
+            executeEmote(input.input() - InputConstants.KEY_1);
         }
         return super.keyPressed(input);
     }

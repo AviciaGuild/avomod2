@@ -7,13 +7,13 @@ import cf.avicia.avomod2.client.renderer.TerritoryOutlineRenderer;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionResult;
 
 public class TriggerHudEvents {
-    public static void onRender(GuiGraphics drawContext) {
-        if (ConfigsHandler.getConfigBoolean("disableAll") || !Minecraft.renderNames()) return;
+    public static void onRender(GuiGraphicsExtractor drawContext) {
+        if (ConfigsHandler.getConfigBoolean("disableAll") || Minecraft.getInstance().gui.hud.isHidden()) return;
         WorldInfoOnTab.render(drawContext);
         AttackTimerMenu.render(drawContext);
         WarTracker.render(drawContext);
@@ -26,7 +26,7 @@ public class TriggerHudEvents {
         cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.renderHud(drawContext);
     }
 
-    public static InteractionResult onBossBarRender(GuiGraphics drawContext, int x, int y, BossEvent bossBar) {
+    public static InteractionResult onBossBarRender(GuiGraphicsExtractor drawContext, int x, int y, BossEvent bossBar) {
         if (ConfigsHandler.getConfigBoolean("disableAll")) return InteractionResult.SUCCESS;
         List<InteractionResult> actionResults = new ArrayList<>();
 

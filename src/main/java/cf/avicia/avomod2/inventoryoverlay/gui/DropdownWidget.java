@@ -1,5 +1,6 @@
 package cf.avicia.avomod2.inventoryoverlay.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import cf.avicia.avomod2.inventoryoverlay.util.InventoryOverlayUtils;
 import java.awt.*;
 import java.util.ArrayList;
@@ -8,7 +9,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -101,8 +102,8 @@ public class DropdownWidget extends EditBox {
     }
 
     private void updateMaxShown() {
-        if (Minecraft.getInstance().screen == null) return;
-        maxShown = (int) ((double) (Minecraft.getInstance().screen.height - (this.getY() + this.height)) / (double) (this.height + 1));
+        if (Minecraft.getInstance().gui.screen() == null) return;
+        maxShown = (int) ((double) (Minecraft.getInstance().gui.screen().height - (this.getY() + this.height)) / (double) (this.height + 1));
     }
 
     private void updateScrollLimits() {
@@ -153,7 +154,7 @@ public class DropdownWidget extends EditBox {
     @Override
     public boolean keyPressed(KeyEvent input) {
         super.keyPressed(input);
-        if (isFocused() && !validChoices.isEmpty() && (input.input() == 257 || input.input() == 335)) { // Enter key
+        if (isFocused() && !validChoices.isEmpty() && (input.input() == InputConstants.KEY_RETURN || input.input() == InputConstants.KEY_NUMPADENTER)) { // Enter key
             lastChoice = validChoices.getFirst();
             visualLastChoice = visualValidChoices.getFirst();
             onUpdate.accept(lastChoice);
@@ -197,8 +198,8 @@ public class DropdownWidget extends EditBox {
 
     // must be called manually
     // called at normal render
-    public void renderMain(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void renderMain(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context);
         context.fill(getX() - 1, getY() - 3, getX() + getWidth() + 1, getY() + getHeight() + 3, isFocused() ? Color.WHITE.getRGB() : Color.GRAY.getRGB());
         context.fill(getX(), getY() - 2, getX() + getWidth(), getY() + getHeight() + 2, Color.BLACK.getRGB());
 
@@ -215,7 +216,7 @@ public class DropdownWidget extends EditBox {
 
     // must be called manually
     // called after other render calls
-    public void renderDropdown(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void renderDropdown(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         context.pose().pushMatrix();
 //        context.getMatrices().translate(0, 0, 200);
         if (this.isFocused() && !validChoices.isEmpty()) {
@@ -231,7 +232,7 @@ public class DropdownWidget extends EditBox {
 
             // draw dividing lines
             for (int i = 0; i < Math.min(validChoices.size(), maxShown) - 1; i++) {
-                context.hLine(this.getX() + 3, this.getX() + this.width - 4, this.getY() + this.height + ((this.height + 1) * (i + 1)), 0xFFA0A0A0);
+                context.horizontalLine(this.getX() + 3, this.getX() + this.width - 4, this.getY() + this.height + ((this.height + 1) * (i + 1)), 0xFFA0A0A0);
             }
 
             // draw choice text
@@ -250,9 +251,9 @@ public class DropdownWidget extends EditBox {
 
             // draw scroll bar if needed
             if (validChoices.size() > maxShown) {
-                context.vLine(this.getX() + this.width - 1, this.getY() + this.height, this.getY() + ((this.height + 1) * (maxShown + 1)) - 1, 0xFF303030);
+                context.verticalLine(this.getX() + this.width - 1, this.getY() + this.height, this.getY() + ((this.height + 1) * (maxShown + 1)) - 1, 0xFF303030);
                 int scrollBarPixels = ((this.height + 1) * (maxShown + 1)) - 1 - this.height;
-                context.vLine(this.getX() + this.width - 1, this.getY() + this.height + (int) (scrollBarPixels * ((double) scrollAmount / validChoices.size())), this.getY() + this.height + (int) (scrollBarPixels * ((double) (scrollAmount + maxShown) / validChoices.size())), 0xFFFFFFFF);
+                context.verticalLine(this.getX() + this.width - 1, this.getY() + this.height + (int) (scrollBarPixels * ((double) scrollAmount / validChoices.size())), this.getY() + this.height + (int) (scrollBarPixels * ((double) (scrollAmount + maxShown) / validChoices.size())), 0xFFFFFFFF);
             }
         }
         context.pose().popMatrix();

@@ -12,7 +12,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.core.NonNullList;
@@ -28,7 +28,7 @@ public class AttackedTerritoryDifficulty {
     private static String currentTerritory = null;
     private static String currentDefense = null;
 
-    public static void beforeRender(Minecraft client, Screen screen, int scaledWidth, int scaledHeight, Screen screen1, GuiGraphics drawContext, int mouseX, int mouseY) {
+    public static void beforeRender(Minecraft client, Screen screen, int scaledWidth, int scaledHeight, Screen screen1, GuiGraphicsExtractor drawContext, int mouseX, int mouseY) {
         if (ConfigsHandler.getConfigBoolean("disableAll") || client.player == null || screen == null) return;
         if (!(screen1 instanceof ContainerScreen) || !screen1.getTitle().getString().contains("Attacking: "))
             return;

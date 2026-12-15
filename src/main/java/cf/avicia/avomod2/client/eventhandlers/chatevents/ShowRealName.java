@@ -1,5 +1,6 @@
 package cf.avicia.avomod2.client.eventhandlers.chatevents;
 
+import cf.avicia.avomod2.utils.Utils;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -31,9 +32,9 @@ public class ShowRealName {
                     // Chat messages can be deeply nested, so we need to use recursion
                     Component realNameMessage = addRealNameToMessage(siblingMessage, originalMessage);
                     realNameMessage = tryToAddRealName(realNameMessage, originalMessage);
-                    finalMessage.getSiblings().addAll(realNameMessage.toFlatList(message.getStyle()));
+                    finalMessage.getSiblings().addAll(Utils.toFlatList(realNameMessage, message.getStyle()));
                 } else {
-                    finalMessage.getSiblings().addAll(siblingMessage.toFlatList(siblingMessage.getStyle()));
+                    finalMessage.getSiblings().addAll(Utils.toFlatList(siblingMessage, siblingMessage.getStyle()));
                 }
             }
         } else {
@@ -54,7 +55,7 @@ public class ShowRealName {
                 }
                 Component fullMessage = Component.empty().withStyle(message.getStyle());
                 // Retain the old style
-                fullMessage.getSiblings().addAll(message.toFlatList(message.getStyle()));
+                fullMessage.getSiblings().addAll(Utils.toFlatList(message, message.getStyle()));
                 fullMessage.getSiblings().add(Component.nullToEmpty("§c(" + realName + ")§f"));
                 return fullMessage;
             }

@@ -1,4 +1,4 @@
-accessWidener	v1	named
+accessWidener	v1	official
 accessible	field	net/minecraft/client/gui/components/ChatComponent	trimmedMessages	Ljava/util/List;
 accessible	field	net/minecraft/client/gui/components/ChatComponent	allMessages	Ljava/util/List;
 accessible	field	net/minecraft/client/gui/screens/Screen	renderables	Ljava/util/List;
@@ -12,7 +12,8 @@ accessible	field	net/minecraft/client/gui/components/ChatComponent	chatScrollbar
 accessible	method	net/minecraft/client/gui/components/ChatComponent	getLineHeight	()I
 accessible	method	net/minecraft/client/gui/components/ChatComponent	getScale	()D
 accessible	method	net/minecraft/client/gui/components/ChatComponent	getHeight	()I
-accessible	field	net/minecraft/client/gui/Gui	overlayMessageString	Lnet/minecraft/network/chat/Component;
-accessible	field	net/minecraft/client/gui/Gui	overlayMessageTime	I
-accessible	field	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	hoveredSlot	Lnet/minecraft/world/inventory/Slot;
+accessible	field	net/minecraft/client/gui/Hud	overlayMessageString	Lnet/minecraft/network/chat/Component;
+accessible	field	net/minecraft/client/gui/Hud	overlayMessageTime	I
+accessible	method	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	getHoveredSlot	()Lnet/minecraft/client/gui/components/inventory/SlotWidget;
 accessible	method	net/minecraft/world/entity/Display$TextDisplay	getText	()Lnet/minecraft/network/chat/Component;
+accessible	field	net/minecraft/client/gui/Hud	subtitle	Lnet/minecraft/network/chat/Component;

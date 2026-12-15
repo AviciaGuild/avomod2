@@ -4,7 +4,7 @@ import cf.avicia.avomod2.client.commands.CommandFeedback;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.utils.Utils;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
@@ -25,8 +25,8 @@ public class CongratulateCommand {
     private static final List<String> congratulateWorthyPlayers = new ArrayList<>();
 
     public static LiteralArgumentBuilder<FabricClientCommandSource> command(String commandName) {
-        return ClientCommandManager.literal(commandName)
-                .then(ClientCommandManager.argument("name", word())
+        return ClientCommands.literal(commandName)
+                .then(ClientCommands.argument("name", word())
                         .executes(context -> {
                             String username = getString(context, "name");
                             if (congratulateWorthyPlayers.contains(username)) {

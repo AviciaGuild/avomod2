@@ -12,13 +12,13 @@ import java.util.Collections;
 import java.util.List;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Tuple;
+import com.mojang.datafixers.util.Pair;
 
 import static cf.avicia.avomod2.client.emotes.EmotesGui.*;
 
@@ -70,38 +70,41 @@ public class EmotesConfigGui extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
+        super.extractRenderState(context);
         initialize();
         final int middleX = width / 2;
         final int middleY = height / 2;
         context.pose().pushMatrix();
         context.pose().scale(2f, 2f, context.pose());
-        context.drawCenteredString(font, Component.nullToEmpty("Configure emotes"), middleX / 2, (middleY - radius - squareSize) / 2, Color.BLUE.getRGB());
+        context.centeredText(font, Component.nullToEmpty("Configure emotes"), middleX / 2, (middleY - radius - squareSize) / 2, Color.BLUE.getRGB());
         context.pose().popMatrix();
 
-        final List<Tuple<Integer, Integer>> squarePositions = new ArrayList<>();
+        final List<Pair<Integer, Integer>> squarePositions = new ArrayList<>();
         for (int i = 0; i < squareCount; i++) {
             double angle = Math.toRadians(i * ((double) 360 / squareCount)); // 8 directions, every 45 degrees
             int x = (int) (middleX + radius * Math.cos(angle));
             int y = (int) (middleY + radius * Math.sin(angle));
-            squarePositions.add(new Tuple<>(x, y));
+            squarePositions.add(new Pair<>(x, y));
         }
 
         for (int i = 0; i < squarePositions.size(); i++) {
-            Tuple<Integer, Integer> pos = squarePositions.get(i);
-            int squareX = pos.getA() - squareSize / 2;
-            int squareY = pos.getB() - squareSize / 2;
+            Pair<Integer, Integer> pos = squarePositions.get(i);
+            int squareX = pos.getFirst() - squareSize / 2;
+            int squareY = pos.getSecond() - squareSize / 2;
 
             context.fill(squareX, squareY, squareX + squareSize, squareY + squareSize, Color.BLACK.getRGB());
 
-        dropdownWidgetList.get(i).setX(pos.getA() - squareSize / 2);
-        dropdownWidgetList.get(i).setY(pos.getB() - 5);
-            context.drawCenteredString(
+        dropdownWidgetList.get(i).setX(pos.getFirst() - squareSize / 2);
+        dropdownWidgetList.get(i).setY(pos.getSecond() - 5);
+            context.centeredText(
                     font,
                     Component.nullToEmpty(Integer.toString(i + 1)),
-                    pos.getA() - squareSize / 2 + 6,
-                    pos.getB() - squareSize / 2 + 4,
+                    pos.getFirst() - squareSize / 2 + 6,
+                    pos.getSecond() - squareSize / 2 + 4,
                     Color.WHITE.getRGB()
             );
         }
@@ -157,7 +160,7 @@ public class EmotesConfigGui extends Screen {
     public void onClose() {
         saveSettings();
         EmotesGui.updateFromConfig();
-        Minecraft.getInstance().setScreen(new EmotesGui(keyBinding));
+        Minecraft.getInstance().gui.setScreen(new EmotesGui(keyBinding));
     }
 
     private void saveSettings() {

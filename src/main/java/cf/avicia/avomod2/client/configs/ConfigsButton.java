@@ -3,7 +3,7 @@ package cf.avicia.avomod2.client.configs;
 import cf.avicia.avomod2.client.AvoMod2Client;
 import cf.avicia.avomod2.client.configs.locations.LocationsGui;
 import java.util.Arrays;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.MutableComponent;
@@ -39,7 +39,10 @@ public class ConfigsButton extends Button {
     }
 
     @Override
-    protected void renderContents(GuiGraphics drawContext, int mouseX, int mouseY, float deltaTicks) {
+    protected void extractContents(GuiGraphicsExtractor drawContext) {
+        int mouseX = drawContext.mouseX();
+        int mouseY = drawContext.mouseY();
+        float deltaTicks = drawContext.partialTicks();
         drawContext.fill(getX(), getY(), getX() + width, getY() + 1, 0xFFFFFFFF);
         drawContext.fill(getX() + width - 1, getY(), getX() + width, getY() + 20, 0xFFFFFFFF);
         drawContext.fill(getX(), getY(), getX() + 1, getY() + 20, 0xFFFFFFFF);
@@ -50,7 +53,7 @@ public class ConfigsButton extends Button {
 
         MutableComponent text = net.minecraft.network.chat.Component.literal(choices[currentIndex]);
         text.setStyle(Style.EMPTY.withColor(color));
-        this.renderScrollingStringOverContents(drawContext.textRenderer(), text, 0);
+        this.extractScrollingStringOverContents(drawContext.textRenderer(), text, 0);
     }
 
     public void setConfigsSection(ConfigsSection configsSection) {

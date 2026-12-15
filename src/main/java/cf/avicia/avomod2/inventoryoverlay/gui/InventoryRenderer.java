@@ -11,7 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.InteractionResult;
@@ -42,7 +42,7 @@ public class InventoryRenderer {
         return Set.copyOf(highlightedSlots);
     }
 
-    public static void render(Screen screen1, Minecraft client, GuiGraphics drawContext, int scaledWidth, int scaledHeight) {
+    public static void render(Screen screen1, Minecraft client, GuiGraphicsExtractor drawContext, int scaledWidth, int scaledHeight) {
         if (ConfigsHandler.getConfigBoolean("disableAll") || !ConfigsHandler.getConfigBoolean("itemOverlay")) return;
         if (client.player == null) {
             return;
@@ -71,7 +71,7 @@ public class InventoryRenderer {
         return InteractionResult.SUCCESS;
     }
 
-    private static void highlightMatchingSLots(GuiGraphics drawContext, List<Slot> slots, int screenX, int screenY, int slotSize, int searchMissColor) {
+    private static void highlightMatchingSLots(GuiGraphicsExtractor drawContext, List<Slot> slots, int screenX, int screenY, int slotSize, int searchMissColor) {
         if (!InventoryOverlay.highlightSearchedString) {
             return;
         }

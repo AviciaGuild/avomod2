@@ -2,7 +2,7 @@ package cf.avicia.avomod2.client.customevents;
 
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionResult;
 
@@ -24,5 +24,5 @@ public interface RenderBossBarCallback {
                 return InteractionResult.PASS;
             });
 
-    InteractionResult onRender(GuiGraphics drawContext, int x, int y, BossEvent bossBar);
+    InteractionResult onRender(GuiGraphicsExtractor drawContext, int x, int y, BossEvent bossBar);
 }

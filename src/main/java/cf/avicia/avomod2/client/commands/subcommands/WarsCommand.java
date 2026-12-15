@@ -4,7 +4,7 @@ import cf.avicia.avomod2.client.commands.CommandFeedback;
 import cf.avicia.avomod2.client.eventhandlers.hudevents.WarTracker;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.network.chat.Component;
 import java.util.Date;
@@ -14,8 +14,8 @@ import static com.mojang.brigadier.arguments.StringArgumentType.word;
 
 public class WarsCommand {
     public static LiteralArgumentBuilder<FabricClientCommandSource> command(String commandName) {
-        return ClientCommandManager.literal(commandName)
-                .then(ClientCommandManager.argument("daysSince", word())
+        return ClientCommands.literal(commandName)
+                .then(ClientCommands.argument("daysSince", word())
                         .executes(context -> {
                             long wars;
                             long since = WarTracker.timeOfFirstWar();
