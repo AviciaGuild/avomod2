@@ -122,3 +122,6 @@ testdata/
 
 # Game logs from runs started at the repo root
 /logs/
+
+# VS Code Java (Eclipse JDT) build output
+bin/
