@@ -44,7 +44,7 @@ public class EntityLabelRenderMixin {
 //    }
 
     private Component getNewLabel(Component label) {
-        if (!ConfigsHandler.getConfigBoolean("disableAll")) {
+        if (!ConfigsHandler.getConfigBoolean("disableAll") && ConfigsHandler.getConfigBoolean("seasonRatingLeaderboard")) {
             String unformattedLabel = Utils.getUnformattedString(label.getString());
             Pattern leaderboardPattern = Pattern.compile("\\d+ - .+ \\(.+ SR\\)");
             if (leaderboardPattern.matcher(unformattedLabel).find()) {
