@@ -12,28 +12,19 @@ import cf.avicia.avomod2.utils.BeaconManager;
 import cf.avicia.avomod2.utils.TerritoryData;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.fabricmc.fabric.impl.client.keybinding.KeyBindingRegistryImpl;
-import net.minecraft.block.enums.SlabType;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.render.*;
-import net.minecraft.client.render.debug.DebugRenderer;
-import net.minecraft.client.render.state.WorldRenderState;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.fluid.Fluids;
-import net.minecraft.state.property.Properties;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-import net.minecraft.world.debug.gizmo.GizmoDrawing;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import oshi.util.tuples.Pair;
 
 import java.awt.*;
@@ -41,20 +32,20 @@ import java.util.*;
 import java.util.List;
 
 public class TerritoryOutlineRenderer {
-    private static KeyBinding keyBinding;
+    private static KeyMapping keyBinding;
     private static boolean showOutline = false;
 
     public static void initKeybind() {
-        keyBinding = new KeyBinding("Toggle territory highlights", InputUtil.GLFW_KEY_COMMA, AvoMod2Client.avomodCategory);
+        keyBinding = new KeyMapping("Toggle territory highlights", InputConstants.KEY_COMMA, AvoMod2Client.avomodCategory);
         KeyBindingRegistryImpl.registerKeyBinding(keyBinding);
     }
 
     public static void onTick() {
-        if (MinecraftClient.getInstance().player == null) return;
+        if (Minecraft.getInstance().player == null) return;
 
-        if (keyBinding.wasPressed()) {
+        if (keyBinding.consumeClick()) {
             showOutline = !showOutline;
-            MinecraftClient.getInstance().inGameHud.getChatHud().addMessage(Text.of(showOutline ? "§7Territory outlines §aEnabled" : "§7Territory outlines §cDisabled"));
+            Minecraft.getInstance().gui.getChat().addMessage(Component.nullToEmpty(showOutline ? "§7Territory outlines §aEnabled" : "§7Territory outlines §cDisabled"));
         }
     }
 
@@ -62,11 +53,11 @@ public class TerritoryOutlineRenderer {
         if (!showOutline && BeaconManager.soonestTerritory == null) {
             return;
         }
-        if (MinecraftClient.getInstance().player != null && TerritoryData.territoryData != null) {
-            Vec3d playerPos = MinecraftClient.getInstance().player.getEntityPos();
-            int xPos = MinecraftClient.getInstance().player.getBlockPos().getX();
-            int yPos = MinecraftClient.getInstance().player.getBlockPos().getY();
-            int zPos = MinecraftClient.getInstance().player.getBlockPos().getZ();
+        if (Minecraft.getInstance().player != null && TerritoryData.territoryData != null) {
+            Vec3 playerPos = Minecraft.getInstance().player.position();
+            int xPos = Minecraft.getInstance().player.blockPosition().getX();
+            int yPos = Minecraft.getInstance().player.blockPosition().getY();
+            int zPos = Minecraft.getInstance().player.blockPosition().getZ();
             String currentTerritory = TerritoryData.territoryAtCoordinates(new Pair<>(xPos, zPos));
             Iterable<Map.Entry<String, JsonElement>> entriesToLoop;
             if (showOutline) {
@@ -91,7 +82,7 @@ public class TerritoryOutlineRenderer {
                 int endZ = Math.max(apiStartZ, apiEndZ);
 
                 double dist = Math.min(Math.abs(playerPos.x - startX), Math.abs(playerPos.x - endX)) + Math.min(Math.abs(playerPos.z - startZ), Math.abs(playerPos.z - endZ));
-                int maxDistance = Math.min(MinecraftClient.getInstance().options.getClampedViewDistance(), 16) * 15;
+                int maxDistance = Math.min(Minecraft.getInstance().options.getEffectiveRenderDistance(), 16) * 15;
                 boolean inTerr = currentTerritory != null && currentTerritory.equals(territory.getKey());
                 if (!inTerr && dist > maxDistance) {
                     continue;
@@ -242,43 +233,43 @@ public class TerritoryOutlineRenderer {
     private static void drawBorder(String style, int startX, int startZ, int endX, int endZ, int yPos, boolean inTerr) {
         int rgb = inTerr ? 0x00FF00 : 0xFF0000;
         if ("Wall".equals(style)) {
-            ClientWorld world = MinecraftClient.getInstance().world;
+            ClientLevel world = Minecraft.getInstance().level;
             if (world == null) return;
             // Faint: up close you look through two or more walls reaching build height, which tints the whole sky.
             int color = 0x2C000000 | rgb;
-            double bottom = world.getBottomY(), top = world.getTopYInclusive() + 1;
-            wall(new Vec3d(startX, bottom, startZ), new Vec3d(endX, top, startZ), color);
-            wall(new Vec3d(startX, bottom, endZ), new Vec3d(endX, top, endZ), color);
-            wall(new Vec3d(startX, bottom, startZ), new Vec3d(startX, top, endZ), color);
-            wall(new Vec3d(endX, bottom, startZ), new Vec3d(endX, top, endZ), color);
+            double bottom = world.getMinY(), top = world.getMaxY() + 1;
+            wall(new Vec3(startX, bottom, startZ), new Vec3(endX, top, startZ), color);
+            wall(new Vec3(startX, bottom, endZ), new Vec3(endX, top, endZ), color);
+            wall(new Vec3(startX, bottom, startZ), new Vec3(startX, top, endZ), color);
+            wall(new Vec3(endX, bottom, startZ), new Vec3(endX, top, endZ), color);
             return;
         }
         int cageColor = 0xFF000000 | rgb;
         for (int level = yPos / 4 - 20; level < yPos / 4 + 20; level++) {
-            GizmoDrawing.box(new Box(startX, 4 * level, startZ, endX, 4 * level, endZ), DrawStyle.stroked(cageColor, 2));
+            Gizmos.cuboid(new AABB(startX, 4 * level, startZ, endX, 4 * level, endZ), GizmoStyle.stroke(cageColor, 2));
         }
         if ("Cage".equals(style)) return;
         // Grid: vertical lines every 8 blocks along the edges as well.
         double gridBottom = 4 * (yPos / 4 - 20), gridTop = 4 * (yPos / 4 + 19);
         for (int x = startX; x <= endX; x += 8) {
-            GizmoDrawing.line(new Vec3d(x, gridBottom, startZ), new Vec3d(x, gridTop, startZ), cageColor, 2);
-            GizmoDrawing.line(new Vec3d(x, gridBottom, endZ), new Vec3d(x, gridTop, endZ), cageColor, 2);
+            Gizmos.line(new Vec3(x, gridBottom, startZ), new Vec3(x, gridTop, startZ), cageColor, 2);
+            Gizmos.line(new Vec3(x, gridBottom, endZ), new Vec3(x, gridTop, endZ), cageColor, 2);
         }
         for (int z = startZ; z <= endZ; z += 8) {
-            GizmoDrawing.line(new Vec3d(startX, gridBottom, z), new Vec3d(startX, gridTop, z), cageColor, 2);
-            GizmoDrawing.line(new Vec3d(endX, gridBottom, z), new Vec3d(endX, gridTop, z), cageColor, 2);
+            Gizmos.line(new Vec3(startX, gridBottom, z), new Vec3(startX, gridTop, z), cageColor, 2);
+            Gizmos.line(new Vec3(endX, gridBottom, z), new Vec3(endX, gridTop, z), cageColor, 2);
         }
     }
 
     /** One vertical translucent wall between two opposite corners, visible from both sides. */
-    private static void wall(Vec3d from, Vec3d to, int color) {
-        Vec3d a = new Vec3d(from.x, from.y, from.z), b = new Vec3d(to.x, from.y, to.z);
-        Vec3d c = new Vec3d(to.x, to.y, to.z), d = new Vec3d(from.x, to.y, from.z);
-        GizmoDrawing.quad(a, b, c, d, DrawStyle.filled(color));
-        GizmoDrawing.quad(d, c, b, a, DrawStyle.filled(color));
+    private static void wall(Vec3 from, Vec3 to, int color) {
+        Vec3 a = new Vec3(from.x, from.y, from.z), b = new Vec3(to.x, from.y, to.z);
+        Vec3 c = new Vec3(to.x, to.y, to.z), d = new Vec3(from.x, to.y, from.z);
+        Gizmos.rect(a, b, c, d, GizmoStyle.fill(color));
+        Gizmos.rect(d, c, b, a, GizmoStyle.fill(color));
     }
 
-    public static void renderText(DrawContext drawContext) {
+    public static void renderText(GuiGraphics drawContext) {
         getElementsToDraw().draw(drawContext);
     }
 
@@ -288,15 +279,15 @@ public class TerritoryOutlineRenderer {
         if (!showOutline) {
             return new ElementGroup("territoryName", scale, elementsList);
         }
-        TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+        Font textRenderer = Minecraft.getInstance().font;
         int rectangleHeight = 12;
         float startY = LocationsHandler.getStartY("territoryName", scale);
-        if (MinecraftClient.getInstance().player != null) {
-            int xPos = MinecraftClient.getInstance().player.getBlockPos().getX();
-            int zPos = MinecraftClient.getInstance().player.getBlockPos().getZ();
+        if (Minecraft.getInstance().player != null) {
+            int xPos = Minecraft.getInstance().player.blockPosition().getX();
+            int zPos = Minecraft.getInstance().player.blockPosition().getZ();
             String currentTerritory = TerritoryData.territoryAtCoordinates(new Pair<>(xPos, zPos));
             if (currentTerritory != null) {
-                int rectangleWidth = textRenderer.getWidth(currentTerritory) + 4;
+                int rectangleWidth = textRenderer.width(currentTerritory) + 4;
                 float yourWorldStartX = LocationsHandler.getStartX("territoryName", rectangleWidth, scale);
                 elementsList.add(new RectangleElement(yourWorldStartX, startY + rectangleHeight, rectangleWidth, rectangleHeight, scale, new Color(0, 0, 255, 100)));
                 elementsList.add(new TextElement(currentTerritory, yourWorldStartX + 2, startY + 2 + rectangleHeight, scale, Color.WHITE));
@@ -308,11 +299,11 @@ public class TerritoryOutlineRenderer {
 
     public static ElementGroup getElementsToDraw(String placeholder) {
         List<Element> elementsList = new ArrayList<>();
-        TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+        Font textRenderer = Minecraft.getInstance().font;
         int rectangleHeight = 12;
         float scale = 1F;
         float startY = LocationsHandler.getStartY("territoryName", scale);
-        int rectangleWidth = textRenderer.getWidth(placeholder) + 4;
+        int rectangleWidth = textRenderer.width(placeholder) + 4;
         float yourWorldStartX = LocationsHandler.getStartX("territoryName", rectangleWidth, scale);
         elementsList.add(new RectangleElement(yourWorldStartX, startY + rectangleHeight, rectangleWidth, rectangleHeight, scale, new Color(0, 0, 255, 100)));
         elementsList.add(new TextElement(placeholder, yourWorldStartX + 2, startY + 2 + rectangleHeight, scale, Color.WHITE));

@@ -5,7 +5,7 @@ import cf.avicia.avomod2.webrequests.wynnapi.PlayerStats;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
@@ -23,11 +23,11 @@ public class LastSeenCommand {
                                 String world = playerStats.getServer();
                                 String timeSinceLastJoin = playerStats.getTimeSinceLastJoin();
                                 if (formattedUsername != null && world != null && isOnline) {
-                                    CommandFeedback.send(context, Text.literal("§b" + formattedUsername + "§7 is online on §b" + world));
+                                    CommandFeedback.send(context, Component.literal("§b" + formattedUsername + "§7 is online on §b" + world));
                                 } else if(timeSinceLastJoin != null) {
-                                    CommandFeedback.send(context, Text.literal("§b" + formattedUsername + "§7 was last seen §b" + timeSinceLastJoin + "§7 ago."));
+                                    CommandFeedback.send(context, Component.literal("§b" + formattedUsername + "§7 was last seen §b" + timeSinceLastJoin + "§7 ago."));
                                 } else {
-                                    CommandFeedback.send(context, Text.literal("§4" + username + "§c is not a Wynncraft player!"));
+                                    CommandFeedback.send(context, Component.literal("§4" + username + "§c is not a Wynncraft player!"));
                                 }
                             });
                             thread.start();

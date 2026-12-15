@@ -1,30 +1,30 @@
 package cf.avicia.avomod2.client.eventhandlers.screenevents;
 
 import cf.avicia.avomod2.utils.Utils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.ActionResult;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 public class TradeMarketMiddleClickSearch {
 
     private static boolean executing = false;
 
-    public static ActionResult mouseClicked(double mouseX, double mouseY, int button, Slot clickedSlot, ScreenHandler screenHandler) {
-        if (MinecraftClient.getInstance().player == null || MinecraftClient.getInstance().currentScreen == null ||
-                !MinecraftClient.getInstance().currentScreen.getTitle().getString().equals("\uDAFF\uDFE8\uE011") ||
-                MinecraftClient.getInstance().getNetworkHandler() == null ||
+    public static InteractionResult mouseClicked(double mouseX, double mouseY, int button, Slot clickedSlot, AbstractContainerMenu screenHandler) {
+        if (Minecraft.getInstance().player == null || Minecraft.getInstance().screen == null ||
+                !Minecraft.getInstance().screen.getTitle().getString().equals("\uDAFF\uDFE8\uE011") ||
+                Minecraft.getInstance().getConnection() == null ||
                 button != 2 || clickedSlot == null) {
-            return ActionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         }
-        String name = Utils.getUnformattedString(clickedSlot.getStack().getName().getString());
-        if (name.equals("Air")) return ActionResult.SUCCESS;
+        String name = Utils.getUnformattedString(clickedSlot.getItem().getHoverName().getString());
+        if (name.equals("Air")) return InteractionResult.SUCCESS;
 
-        ItemStack searchItem = screenHandler.slots.get(47).getStack();
+        ItemStack searchItem = screenHandler.slots.get(47).getItem();
 
-        if (!searchItem.getName().getString().contains("Search and Filter") || executing) return ActionResult.SUCCESS;
+        if (!searchItem.getHoverName().getString().contains("Search and Filter") || executing) return InteractionResult.SUCCESS;
         executing = true;
 
         new Thread(() -> {
@@ -32,7 +32,7 @@ public class TradeMarketMiddleClickSearch {
                     screenHandler,
                     (short) 47,
                     (byte) 0,
-                    SlotActionType.PICKUP,
+                    ClickType.PICKUP,
                     searchItem
             );
 
@@ -42,12 +42,12 @@ public class TradeMarketMiddleClickSearch {
                 e.printStackTrace();
             }
 
-            MinecraftClient.getInstance().getNetworkHandler().sendChatMessage(name.replaceAll(" \\[.*]|[^A-Za-z0-9 \\-']", ""));
+            Minecraft.getInstance().getConnection().sendChat(name.replaceAll(" \\[.*]|[^A-Za-z0-9 \\-']", ""));
 
             executing = false;
         }).start();
 
         // Cancels the regular middle click
-        return ActionResult.FAIL;
+        return InteractionResult.FAIL;
     }
 }

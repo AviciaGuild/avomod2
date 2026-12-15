@@ -1,13 +1,12 @@
 package cf.avicia.avomod2.inventoryoverlay.util;
 
-import net.minecraft.client.MinecraftClient;
-
 import java.io.*;
+import net.minecraft.client.Minecraft;
 
 public class ConfigFileUtil {
 
     private static File getConfigFile(String fileName) {
-        return new File(new File(MinecraftClient.getInstance().runDirectory, "config"), fileName);
+        return new File(new File(Minecraft.getInstance().gameDirectory, "config"), fileName);
     }
 
     /** Last modification time in ms, or 0 if the file doesn't exist. */
@@ -24,7 +23,7 @@ public class ConfigFileUtil {
     }
 
     public static void writeFile(String fileName, String content) {
-        File configDirectory = new File(MinecraftClient.getInstance().runDirectory, "config");
+        File configDirectory = new File(Minecraft.getInstance().gameDirectory, "config");
 
         if (!configDirectory.exists()) {
             if (!configDirectory.mkdirs()) {
@@ -42,7 +41,7 @@ public class ConfigFileUtil {
     }
 
     public static String readFile(String fileName) {
-        File configDirectory = new File(MinecraftClient.getInstance().runDirectory, "config");
+        File configDirectory = new File(Minecraft.getInstance().gameDirectory, "config");
 
         File fileToRead = new File(configDirectory, fileName);
 

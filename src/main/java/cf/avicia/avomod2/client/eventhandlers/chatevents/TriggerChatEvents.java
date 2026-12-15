@@ -8,10 +8,10 @@ import cf.avicia.avomod2.client.eventhandlers.hudevents.WarTracker;
 import cf.avicia.avomod2.client.eventhandlers.screenevents.AttackedTerritoryDifficulty;
 import cf.avicia.avomod2.client.eventhandlers.screenevents.GhostsKeybind;
 import cf.avicia.avomod2.utils.WynnChat;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 public class TriggerChatEvents {
-    public static Text onMessage(Text message) {
+    public static Component onMessage(Component message) {
         // Track the channel even when features are off, so continuation messages resolve correctly when re-enabled.
         WynnChat.onNewMessage(message);
         if (ConfigsHandler.getConfigBoolean("disableAll")) return message;

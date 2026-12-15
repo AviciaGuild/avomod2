@@ -2,8 +2,7 @@ package cf.avicia.avomod2.client.customevents;
 
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
+import net.minecraft.network.chat.Component;
 
 /**
  * Runs when a chat message is received (before being displayed)
@@ -18,5 +17,5 @@ public interface ChatMessageCallback {
                 return message;
             });
 
-    Text onMessage(Text message);
+    Component onMessage(Component message);
 }

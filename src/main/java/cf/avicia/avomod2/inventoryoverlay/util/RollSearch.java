@@ -1,18 +1,17 @@
 package cf.avicia.avomod2.inventoryoverlay.util;
 
 import cf.avicia.avomod2.utils.Utils;
-import net.minecraft.text.Style;
-import net.minecraft.text.StyleSpriteSource;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextColor;
-import net.minecraft.util.Formatting;
-
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 
 /**
  * Search conditions on item stats, e.g. {@code walk speed>80%}, {@code walk speed=max}, {@code raw health regen=-588}.
@@ -43,7 +42,7 @@ public final class RollSearch {
             92.4, 95.5, 97.8, 97.9, 98.7, 100.0};
     /** "=X%" accepts a level whose estimated percentage is within this distance of X. */
     private static final double EQUALS_TOLERANCE = 1.5;
-    private static final TextColor BACKGROUND = TextColor.fromFormatting(Formatting.DARK_GRAY);
+    private static final TextColor BACKGROUND = TextColor.fromLegacyFormat(ChatFormatting.DARK_GRAY);
     private static final Pattern CONDITION = Pattern.compile("^\\s*(.+?)\\s*(>=|<=|>|<|=)\\s*(?:(-?\\d+)\\s*(%)?|(max|min))\\s*$");
     private static final Pattern NAME = Pattern.compile("[a-z][a-z .'-]*");
     private static final Pattern STAT_LINE = Pattern.compile("^\\s*([A-Za-z][A-Za-z .'-]*?)\\s*([+-]\\d+)(%?)");
@@ -115,8 +114,8 @@ public final class RollSearch {
     }
 
     /** True if some matching stat line satisfies the condition. */
-    public static boolean matches(List<Text> tooltip, Condition condition) {
-        for (Text line : tooltip) {
+    public static boolean matches(List<Component> tooltip, Condition condition) {
+        for (Component line : tooltip) {
             Optional<StatLine> stat = statLine(line);
             if (stat.isEmpty() || !stat.get().name().equalsIgnoreCase(condition.stat())) continue;
             if (condition.kind() == LineKind.RAW && stat.get().percent()) continue;
@@ -135,19 +134,19 @@ public final class RollSearch {
     record StatLine(String name, int value, boolean percent) {}
 
     /** Parses a stat line, ignoring Wynncraft's glyphs and spacing. */
-    static Optional<StatLine> statLine(Text line) {
+    static Optional<StatLine> statLine(Component line) {
         String plain = Utils.removePrivateUseChars(Utils.getUnformattedString(line.getString()));
         Matcher m = STAT_LINE.matcher(plain);
         if (!m.find()) return Optional.empty();
         return Optional.of(new StatLine(m.group(1).trim(), Integer.parseInt(m.group(2)), !m.group(3).isEmpty()));
     }
 
-    static Optional<String> statName(Text line) {
+    static Optional<String> statName(Component line) {
         return statLine(line).map(StatLine::name);
     }
 
     /** The coloured fill level (0-35) of the line's roll meter; empty for stats without a roll (e.g. fixed ones). */
-    static OptionalInt meterLevel(Text line) {
+    static OptionalInt meterLevel(Component line) {
         int[] level = {-1};
         line.visit((style, string) -> {
             if (isMeterFont(style) && !BACKGROUND.equals(style.getColor())) {
@@ -162,6 +161,6 @@ public final class RollSearch {
     }
 
     private static boolean isMeterFont(Style style) {
-        return style.getFont() instanceof StyleSpriteSource.Font font && font.id().toString().equals(METER_FONT);
+        return style.getFont() instanceof FontDescription.Resource font && font.id().toString().equals(METER_FONT);
     }
 }

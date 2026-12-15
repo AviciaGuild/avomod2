@@ -3,24 +3,23 @@ package cf.avicia.avomod2.client.eventhandlers.chatevents;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.utils.MessageType;
 import cf.avicia.avomod2.utils.Utils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.hud.ChatHud;
-import net.minecraft.client.gui.hud.ChatHudLine;
-import net.minecraft.text.Text;
-
 import java.util.List;
+import net.minecraft.client.GuiMessage;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.network.chat.Component;
 
 public class StackDuplicateMessages {
 
     private static int duplicateCount = 1;
     private static MessageType lastMessageType = null;
 
-    public static Text onMessage(Text message) {
+    public static Component onMessage(Component message) {
         if (!ConfigsHandler.getConfigBoolean("stackDuplicateMessages")) return message;
         try {
-            ChatHud chatHud = MinecraftClient.getInstance().inGameHud.getChatHud();
-            List<ChatHudLine.Visible> visibleMessages = chatHud.visibleMessages;
-            List<ChatHudLine> messages = chatHud.messages;
+            ChatComponent chatHud = Minecraft.getInstance().gui.getChat();
+            List<GuiMessage.Line> visibleMessages = chatHud.trimmedMessages;
+            List<GuiMessage> messages = chatHud.allMessages;
             if (messages.isEmpty()) {
                 return message;
             }
@@ -33,7 +32,7 @@ public class StackDuplicateMessages {
 
             String mostRecentMessage = Utils.getChatMessageWithOnlyMessage(messages.getFirst().content());
             String newMessage = Utils.getChatMessageWithOnlyMessage(message);
-            if (newMessage.equals(mostRecentMessage) && MinecraftClient.getInstance().inGameHud.getTicks() == messages.getFirst().creationTick()) {
+            if (newMessage.equals(mostRecentMessage) && Minecraft.getInstance().gui.getGuiTicks() == messages.getFirst().addedTime()) {
                 // Allow duplicates created at the exact same time to not break Wynntils chat tabs.
                 // The chat tabs call ChatHud's addMessage twice at the same time for it to appear in two tabs,
                 // for this mod however they look like distinct messages, so I make the assumption here that two
@@ -48,9 +47,9 @@ public class StackDuplicateMessages {
                 duplicateCount++;
                 // If the previous message is successfully deleted add the duplicate count to the new message
                 // This makes it appear as the previous message gets a number added to it, since they have the same text
-                Text tmpMessage = Text.of("");
+                Component tmpMessage = Component.nullToEmpty("");
                 tmpMessage.getSiblings().add(message);
-                tmpMessage.getSiblings().add(Text.of((message.getString().endsWith(" ") ? "" : " ") + String.format("§7(%s)", duplicateCount)));
+                tmpMessage.getSiblings().add(Component.nullToEmpty((message.getString().endsWith(" ") ? "" : " ") + String.format("§7(%s)", duplicateCount)));
                 message = tmpMessage;
             } else {
                 duplicateCount = 1;

@@ -2,7 +2,7 @@ package cf.avicia.avomod2.client.customevents;
 
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 
 public interface ChatRenderCallback {
     Event<ChatRenderCallback> EVENT = EventFactory.createArrayBacked(ChatRenderCallback.class,
@@ -12,5 +12,5 @@ public interface ChatRenderCallback {
                 }
             });
 
-    void render(DrawContext context, int currentTick, int mouseX, int mouseY, boolean focused);
+    void render(GuiGraphics context, int currentTick, int mouseX, int mouseY, boolean focused);
 }

@@ -7,15 +7,15 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.text.Text;
-import net.minecraft.util.Pair;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Tuple;
 import org.lwjgl.glfw.GLFW;
 
 import java.awt.*;
@@ -25,21 +25,21 @@ import java.util.List;
 
 public class EmotesGui extends Screen {
 
-    private final KeyBinding keyBinding;
-    private final ButtonWidget configButton;
+    private final KeyMapping keyBinding;
+    private final Button configButton;
     public final static int squareCount = 8;
-    private final List<Pair<Integer, Integer>> squarePositions = new ArrayList<>();
+    private final List<Tuple<Integer, Integer>> squarePositions = new ArrayList<>();
 
     public static final int squareSize = 60; // size of each emote square
     public static final int radius = 100; // distance from center to square center
     private static final List<String> emotes = new ArrayList<>();
 
 
-    protected EmotesGui(KeyBinding keyBinding) {
-        super(Text.of("Emotes"));
+    protected EmotesGui(KeyMapping keyBinding) {
+        super(Component.nullToEmpty("Emotes"));
         this.keyBinding = keyBinding;
-        configButton =  new RegularButtonWidget(0, 0, 100, 20, Text.of("Configure"), button -> {
-            MinecraftClient.getInstance().setScreen(new EmotesConfigGui(this.keyBinding));
+        configButton =  new RegularButtonWidget(0, 0, 100, 20, Component.nullToEmpty("Configure"), button -> {
+            Minecraft.getInstance().setScreen(new EmotesConfigGui(this.keyBinding));
         });
         Screens.getButtons(this).add(configButton);
     }
@@ -62,7 +62,7 @@ public class EmotesGui extends Screen {
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
 
         final int middleX = width / 2;
@@ -74,39 +74,39 @@ public class EmotesGui extends Screen {
                 double angle = Math.toRadians(i * ((double) 360 / squareCount)); // 8 directions, every 45 degrees
                 int x = (int) (middleX + radius * Math.cos(angle));
                 int y = (int) (middleY + radius * Math.sin(angle));
-                squarePositions.add(new Pair<>(x, y));
+                squarePositions.add(new Tuple<>(x, y));
             }
         }
 
         // Draw the emote squares
         for (int i = 0; i < squarePositions.size(); i++) {
-            Pair<Integer, Integer> pos = squarePositions.get(i);
-            int squareX = pos.getLeft() - squareSize / 2;
-            int squareY = pos.getRight() - squareSize / 2;
+            Tuple<Integer, Integer> pos = squarePositions.get(i);
+            int squareX = pos.getA() - squareSize / 2;
+            int squareY = pos.getB() - squareSize / 2;
 
             context.fill(squareX, squareY, squareX + squareSize, squareY + squareSize, (getActiveEmoji(mouseX, mouseY, middleX, middleY)) == i ? Color.GRAY.getRGB() : Color.BLACK.getRGB());
 
             // Draw centered emote text
-            context.drawCenteredTextWithShadow(
-                    textRenderer,
-                    Text.of(emotes.get(i)),
-                    pos.getLeft(),
-                    pos.getRight() - 4,
+            context.drawCenteredString(
+                    font,
+                    Component.nullToEmpty(emotes.get(i)),
+                    pos.getA(),
+                    pos.getB() - 4,
                     Color.WHITE.getRGB()
             );
             // Draw emote number
-            context.drawCenteredTextWithShadow(
-                    textRenderer,
-                    Text.of(Integer.toString(i + 1)),
-                    pos.getLeft() - squareSize / 2 + 6,
-                    pos.getRight() - squareSize / 2 + 4,
+            context.drawCenteredString(
+                    font,
+                    Component.nullToEmpty(Integer.toString(i + 1)),
+                    pos.getA() - squareSize / 2 + 6,
+                    pos.getB() - squareSize / 2 + 4,
                     Color.WHITE.getRGB()
             );
         }
     }
 
     @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         if (!configButton.isMouseOver(click.x(), click.y())) {
             int clickedEmoji = getActiveEmoji((int) click.x(), (int) click.y(), width / 2, height / 2);
             executeEmote(clickedEmoji);
@@ -115,17 +115,17 @@ public class EmotesGui extends Screen {
     }
 
     @Override
-    public boolean keyPressed(KeyInput input) {
-        if (input.getKeycode() >= GLFW.GLFW_KEY_1 && input.getKeycode() <= GLFW.GLFW_KEY_8) {
-            executeEmote(input.getKeycode() - GLFW.GLFW_KEY_1);
+    public boolean keyPressed(KeyEvent input) {
+        if (input.input() >= GLFW.GLFW_KEY_1 && input.input() <= GLFW.GLFW_KEY_8) {
+            executeEmote(input.input() - GLFW.GLFW_KEY_1);
         }
         return super.keyPressed(input);
     }
 
     @Override
-    public boolean keyReleased(KeyInput input) {
-        if (keyBinding.matchesKey(input)) {
-            this.close();
+    public boolean keyReleased(KeyEvent input) {
+        if (keyBinding.matches(input)) {
+            this.onClose();
         }
         return super.keyReleased(input);
     }
@@ -145,14 +145,14 @@ public class EmotesGui extends Screen {
     }
 
     private void executeEmote(int quadrant) {
-        if (MinecraftClient.getInstance().getNetworkHandler() != null && emotes.size() > quadrant && !emotes.get(quadrant).isEmpty()) {
-            this.close();
-            MinecraftClient.getInstance().getNetworkHandler().sendChatCommand("emote " + emotes.get(quadrant));
+        if (Minecraft.getInstance().getConnection() != null && emotes.size() > quadrant && !emotes.get(quadrant).isEmpty()) {
+            this.onClose();
+            Minecraft.getInstance().getConnection().sendCommand("emote " + emotes.get(quadrant));
         }
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 }

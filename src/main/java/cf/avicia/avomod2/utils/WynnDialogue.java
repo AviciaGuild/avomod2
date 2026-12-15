@@ -1,17 +1,16 @@
 package cf.avicia.avomod2.utils;
 
-import net.minecraft.text.Style;
-import net.minecraft.text.StyleSpriteSource;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextColor;
-import net.minecraft.util.Formatting;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
 
 /**
  * Reads Wynncraft's dialogue box, which is sent as an action-bar (overlay) message several times a second.
@@ -32,7 +31,7 @@ public final class WynnDialogue {
     private static final String BODY_FONT_PREFIX = "minecraft:hud/dialogue/text/wynncraft/body_";
     private static final String CONTROL_FONT = "minecraft:hud/dialogue/text/control";
     private static final String MARKER_FONT = "minecraft:hud/dialogue/style/reserved/choice";
-    private static final TextColor REQUIRED_COLOR = TextColor.fromFormatting(Formatting.LIGHT_PURPLE);
+    private static final TextColor REQUIRED_COLOR = TextColor.fromLegacyFormat(ChatFormatting.LIGHT_PURPLE);
 
     public record Option(int index, String text, boolean required) {}
 
@@ -64,7 +63,7 @@ public final class WynnDialogue {
     private WynnDialogue() {}
 
     /** Parses an action-bar message; returns empty if it doesn't contain a dialogue box. */
-    public static Optional<Dialogue> parse(Text overlay) {
+    public static Optional<Dialogue> parse(Component overlay) {
         if (overlay == null) return Optional.empty();
         StringBuilder body = new StringBuilder();
         StringBuilder controls = new StringBuilder();
@@ -123,6 +122,6 @@ public final class WynnDialogue {
     }
 
     private static String fontId(Style style) {
-        return style.getFont() instanceof StyleSpriteSource.Font font ? font.id().toString() : null;
+        return style.getFont() instanceof FontDescription.Resource font ? font.id().toString() : null;
     }
 }

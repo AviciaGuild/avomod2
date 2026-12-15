@@ -2,15 +2,14 @@ package cf.avicia.avomod2.client.eventhandlers.hudevents;
 
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.utils.Utils;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.entity.boss.BossBar;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.PlainTextContent;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.contents.PlainTextContents;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.InteractionResult;
 
 /**
  * Shortens mob health in boss bars, e.g. "Tenebrous Infantry - 1536❤" to "1.5K❤".
@@ -27,34 +26,34 @@ public class ReadableMobHealth {
     /** 4+ digits followed by the heart, allowing § colour codes in between. */
     private static final Pattern HEALTH = Pattern.compile("(?<!\\d)(\\d{4,})(?=(?:§.)*❤)");
 
-    public static ActionResult onRenderBossBar(DrawContext drawContext, int x, int y, BossBar bossBar) {
+    public static InteractionResult onRenderBossBar(GuiGraphics drawContext, int x, int y, BossEvent bossBar) {
         if (ConfigsHandler.getConfigBoolean("readableHealth")) {
-            Text shortened = shortenHealth(bossBar.getName());
+            Component shortened = shortenHealth(bossBar.getName());
             if (shortened != bossBar.getName()) {
                 bossBar.setName(shortened);
             }
         }
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
     /** Returns the same instance if there was nothing to shorten. */
-    public static Text shortenHealth(Text text) {
+    public static Component shortenHealth(Component text) {
         boolean[] changed = {false};
-        MutableText result = rebuild(text, changed);
+        MutableComponent result = rebuild(text, changed);
         return changed[0] ? result : text;
     }
 
-    private static MutableText rebuild(Text text, boolean[] changed) {
-        MutableText copy;
-        if (text.getContent() instanceof PlainTextContent.Literal(String string)) {
+    private static MutableComponent rebuild(Component text, boolean[] changed) {
+        MutableComponent copy;
+        if (text.getContents() instanceof PlainTextContents.LiteralContents(String string)) {
             String replaced = shortenNumbers(string);
             if (!replaced.equals(string)) changed[0] = true;
-            copy = Text.literal(replaced);
+            copy = Component.literal(replaced);
         } else {
-            copy = text.copyContentOnly();
+            copy = text.plainCopy();
         }
         copy.setStyle(text.getStyle());
-        for (Text sibling : text.getSiblings()) {
+        for (Component sibling : text.getSiblings()) {
             copy.append(rebuild(sibling, changed));
         }
         return copy;

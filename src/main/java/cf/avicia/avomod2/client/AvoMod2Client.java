@@ -34,10 +34,10 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.resources.Identifier;
 
 
 @Environment(EnvType.CLIENT)
@@ -45,7 +45,7 @@ public class AvoMod2Client implements ClientModInitializer {
 
     public static Screen screenToRender = null;
     public static boolean cancelContainerClose = false;
-    public static KeyBinding.Category avomodCategory = KeyBinding.Category.create(Identifier.of("avomod"));
+    public static KeyMapping.Category avomodCategory = KeyMapping.Category.register(Identifier.parse("avomod"));
 
     @Override
     public void onInitializeClient() {
@@ -106,7 +106,7 @@ public class AvoMod2Client implements ClientModInitializer {
             WarTracker.onTick();
             AutoSkipDialogue.onTick();
 
-            if (MinecraftClient.getInstance().currentScreen == null && InventoryOverlay.isInteractedWith) {
+            if (Minecraft.getInstance().screen == null && InventoryOverlay.isInteractedWith) {
                 // Hide the overlay if inventories are exited
                 InventoryOverlay.isInteractedWith = false;
             }

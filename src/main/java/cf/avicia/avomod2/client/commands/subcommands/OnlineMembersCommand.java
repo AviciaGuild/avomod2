@@ -8,8 +8,7 @@ import com.google.gson.JsonObject;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.text.Text;
-
+import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -36,16 +35,16 @@ public class OnlineMembersCommand {
                                             }
                                         }
                                         membersWithRankFormatting.sort(String::compareToIgnoreCase);
-                                        CommandFeedback.send(context, Text.literal("§b" + guildStats.getName() + "§3 [§b" + guildStats.getPrefix() + "§3]§7 has §b"
+                                        CommandFeedback.send(context, Component.literal("§b" + guildStats.getName() + "§3 [§b" + guildStats.getPrefix() + "§3]§7 has §b"
                                                 + membersWithRankFormatting.size() + "§7 of §b" + guildMembers.size() + "§7 members online: §b" + String.join(", ", membersWithRankFormatting)
                                                 .replaceAll("\\*", "\u2605") // Make the guild stars look good
                                         ));
                                     } else {
-                                        CommandFeedback.send(context, Text.literal("§cGuild §4" + guildName + "§c not found"));
+                                        CommandFeedback.send(context, Component.literal("§cGuild §4" + guildName + "§c not found"));
                                     }
                                 } catch (Exception e) {
                                     e.printStackTrace();
-                                    CommandFeedback.send(context, Text.literal("§cGuild not found"));
+                                    CommandFeedback.send(context, Component.literal("§cGuild not found"));
                                 }
                             });
                             thread.start();

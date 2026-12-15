@@ -13,18 +13,6 @@ import cf.avicia.avomod2.inventoryoverlay.util.LocationNames;
 import cf.avicia.avomod2.inventoryoverlay.util.LootPools;
 import cf.avicia.avomod2.utils.BeaconManager;
 import cf.avicia.avomod2.utils.Coordinates;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.item.ItemStack;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.StringVisitable;
-import net.minecraft.util.Language;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -33,6 +21,17 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Item info panel, opened by left-clicking an item in the inventory overlay: a short summary, where to get the item
@@ -66,9 +65,9 @@ public class ObtainingInfoScreen extends Screen {
     private record Link(String label, Runnable action) {}
 
     /** One line of content: a grey section label, or text with optional links on the right. */
-    private record Row(Text text, boolean label, List<Link> links, Text trailing) {
-        Row(Text text, boolean label, List<Link> links) {
-            this(text, label, links, Text.empty());
+    private record Row(Component text, boolean label, List<Link> links, Component trailing) {
+        Row(Component text, boolean label, List<Link> links) {
+            this(text, label, links, Component.empty());
         }
     }
 
@@ -83,7 +82,7 @@ public class ObtainingInfoScreen extends Screen {
     private int gatheringNodesVersion = -1;
 
     public ObtainingInfoScreen(Screen parentScreen, WynnItem wynnItem, ItemStack itemStack) {
-        super(itemStack.getName());
+        super(itemStack.getHoverName());
         this.parentScreen = parentScreen;
         this.wynnItem = wynnItem;
         this.itemStack = itemStack;
@@ -108,7 +107,7 @@ public class ObtainingInfoScreen extends Screen {
     public void tick() {
         // Loot pools and gathering nodes are fetched in the background; rebuild once they arrive.
         if (LootPools.version() != lootPoolsVersion || GatheringNodes.version() != gatheringNodesVersion) {
-            clearAndInit();
+            rebuildWidgets();
         }
     }
 
@@ -123,10 +122,10 @@ public class ObtainingInfoScreen extends Screen {
         List<Row> sources = new ArrayList<>();
         if (wynnItem.dropMeta != null && wynnItem.dropMeta.name != null) {
             String label = SOURCE_LABELS.getOrDefault(wynnItem.dropMeta.getType(), capitalize(wynnItem.dropMeta.getType().replace(", ", " / ")));
-            MutableText text = Text.literal(label + ": ").withColor(LABEL_COLOR).append(Text.literal(wynnItem.dropMeta.name).withColor(TEXT_COLOR));
+            MutableComponent text = Component.literal(label + ": ").withColor(LABEL_COLOR).append(Component.literal(wynnItem.dropMeta.name).withColor(TEXT_COLOR));
             List<Integer> c = wynnItem.dropMeta.coordinates;
             List<Link> links = new ArrayList<>();
-            Text trailing = Text.empty();
+            Component trailing = Component.empty();
             if (c != null && c.size() >= 3 && Math.abs(c.get(0)) < 99999) {
                 trailing = distanceSuffix(List.of(c));
                 links.add(beaconLink(List.of(c), wynnItem.dropMeta.name));
@@ -142,10 +141,10 @@ public class ObtainingInfoScreen extends Screen {
                 if (mob.name == null || !seen.add(mob.name)) continue;
                 // The API lists some spots twice (332 of ~2,500 mobs): drop duplicates so counts and totem coverage are real.
                 List<List<Integer>> spots = mob.coords == null ? List.of() : mob.coords.stream().filter(s -> s != null && s.size() >= 3).distinct().toList();
-                MutableText text = Text.literal(mob.name).withColor(TEXT_COLOR);
-                if (spots.size() > 1) text.append(Text.literal("  " + spots.size() + " spots").withColor(LABEL_COLOR));
+                MutableComponent text = Component.literal(mob.name).withColor(TEXT_COLOR);
+                if (spots.size() > 1) text.append(Component.literal("  " + spots.size() + " spots").withColor(LABEL_COLOR));
                 List<Link> links = new ArrayList<>();
-                Text trailing = Text.empty();
+                Component trailing = Component.empty();
                 if (!spots.isEmpty()) {
                     trailing = distanceSuffix(spots);
                     // Spots also covers "beacon to the nearest spot" (its strongest beam is the nearest one); coordinates
@@ -171,14 +170,14 @@ public class ObtainingInfoScreen extends Screen {
         if (mobsWithSpots > 1) {
             String title = wynnItem.name != null ? wynnItem.name : wynnItem.internalName;
             boolean active = TotemHighlight.isActiveFor(title);
-            mobs.addFirst(new Row(Text.literal("All " + mobsWithSpots + " mobs together").withColor(TEXT_COLOR), false, List.of(spotsLink(allMobSpots, title), new Link(active ? "Clear totem" : "Totem", () -> {
+            mobs.addFirst(new Row(Component.literal("All " + mobsWithSpots + " mobs together").withColor(TEXT_COLOR), false, List.of(spotsLink(allMobSpots, title), new Link(active ? "Clear totem" : "Totem", () -> {
                 if (TotemHighlight.isActiveFor(title)) {
                     BeaconManager.clearItemBeacon();
-                    chat(Text.literal("Totem spot cleared").withColor(LABEL_COLOR));
+                    chat(Component.literal("Totem spot cleared").withColor(LABEL_COLOR));
                 } else {
                     TotemHighlight.start(allMobSpots, title, false);
                 }
-                clearAndInit();
+                rebuildWidgets();
             }))));
         }
         addSection("Dropped by", mobs);
@@ -190,16 +189,16 @@ public class ObtainingInfoScreen extends Screen {
             String nodeName = capitalize(resource.toLowerCase(Locale.ROOT));
             List<Row> nodeRows = new ArrayList<>();
             if (!GatheringNodes.loaded()) {
-                nodeRows.add(new Row(Text.literal("Loading gathering nodes…").withColor(LABEL_COLOR), false, List.of()));
+                nodeRows.add(new Row(Component.literal("Loading gathering nodes…").withColor(LABEL_COLOR), false, List.of()));
             } else {
                 List<GatheringNodes.Node> nodes = GatheringNodes.forResource(resource);
                 if (nodes.isEmpty()) {
-                    nodeRows.add(new Row(Text.literal("No " + nodeName + " nodes found").withColor(LABEL_COLOR), false, List.of()));
+                    nodeRows.add(new Row(Component.literal("No " + nodeName + " nodes found").withColor(LABEL_COLOR), false, List.of()));
                 } else {
                     List<List<Integer>> spots = nodes.stream().map(n -> List.of(n.x(), n.y(), n.z())).toList();
                     int level = nodes.stream().mapToInt(GatheringNodes.Node::level).min().orElse(0);
-                    MutableText text = Text.literal(nodes.size() + " " + nodeName + " nodes").withColor(TEXT_COLOR);
-                    if (level > 0) text.append(Text.literal("  Lv. " + level).withColor(LABEL_COLOR));
+                    MutableComponent text = Component.literal(nodes.size() + " " + nodeName + " nodes").withColor(TEXT_COLOR);
+                    if (level > 0) text.append(Component.literal("  Lv. " + level).withColor(LABEL_COLOR));
                     String title = nodeName + " node";
                     nodeRows.add(new Row(text, false, List.of(beaconLink(spots, title)), distanceSuffix(spots)));
                     // Some resources exist for several professions (Dernic: all four, Molten: mining and fishing). The API
@@ -210,7 +209,7 @@ public class ObtainingInfoScreen extends Screen {
                     if (!others.isEmpty()) {
                         String list = others.size() == 1 ? others.getFirst()
                                 : String.join(", ", others.subList(0, others.size() - 1)) + " & " + others.getLast();
-                        nodeRows.add(new Row(Text.literal("Mixed with " + list + " nodes").withColor(LABEL_COLOR), false, List.of()));
+                        nodeRows.add(new Row(Component.literal("Mixed with " + list + " nodes").withColor(LABEL_COLOR), false, List.of()));
                     }
                 }
             }
@@ -220,26 +219,26 @@ public class ObtainingInfoScreen extends Screen {
         // This week's loot pools
         List<Row> pools = new ArrayList<>();
         for (LootPools.Entry entry : LootPools.forItem(wynnItem.name != null ? wynnItem.name : wynnItem.internalName)) {
-            MutableText text = Text.literal(entry.poolName()).withColor(TEXT_COLOR);
+            MutableComponent text = Component.literal(entry.poolName()).withColor(TEXT_COLOR);
             String type = entry.poolType().equalsIgnoreCase("CAMP") ? "Lootrun" : capitalize(entry.poolType().toLowerCase(Locale.ROOT));
-            if (!type.isEmpty()) text.append(Text.literal("  " + type).withColor(LABEL_COLOR));
-            if (entry.shiny()) text.append(Text.literal("  ★ Shiny").formatted(Formatting.GOLD));
+            if (!type.isEmpty()) text.append(Component.literal("  " + type).withColor(LABEL_COLOR));
+            if (entry.shiny()) text.append(Component.literal("  ★ Shiny").withStyle(ChatFormatting.GOLD));
             pools.add(new Row(text, false, List.of()));
         }
         addSection("In this week's loot pools", pools);
 
         // Drop rules
         String rule = dropRule(wynnItem.dropRestriction);
-        if (rule != null) addSection("Drops", List.of(new Row(Text.literal(rule).withColor(TEXT_COLOR), false, List.of())));
+        if (rule != null) addSection("Drops", List.of(new Row(Component.literal(rule).withColor(TEXT_COLOR), false, List.of())));
 
         if (rows.isEmpty()) {
-            rows.add(new Row(Text.literal("No information about obtaining this item.").withColor(LABEL_COLOR), false, List.of()));
+            rows.add(new Row(Component.literal("No information about obtaining this item.").withColor(LABEL_COLOR), false, List.of()));
         }
     }
 
     private void addSection(String title, List<Row> content) {
         if (content.isEmpty()) return;
-        rows.add(new Row(Text.literal(title.toUpperCase(Locale.ROOT)).withColor(LABEL_COLOR), true, List.of()));
+        rows.add(new Row(Component.literal(title.toUpperCase(Locale.ROOT)).withColor(LABEL_COLOR), true, List.of()));
         rows.addAll(content);
     }
 
@@ -255,7 +254,7 @@ public class ObtainingInfoScreen extends Screen {
     }
 
     /** "Legendary Wand · Lv. 105 · Mage · 3 powder slots" (only the parts the item has). */
-    private Text subtitle() {
+    private Component subtitle() {
         List<String> parts = new ArrayList<>();
         String kind = wynnItem.subType != null ? wynnItem.subType : wynnItem.type;
         String tier = wynnItem.tier != null && !wynnItem.tier.startsWith("TIER_") ? capitalize(wynnItem.tier) + " " : "";
@@ -272,35 +271,35 @@ public class ObtainingInfoScreen extends Screen {
         if (wynnItem.powderSlots != null && wynnItem.powderSlots > 0) {
             parts.add(wynnItem.powderSlots + (wynnItem.powderSlots == 1 ? " powder slot" : " powder slots"));
         }
-        return Text.literal(String.join(" · ", parts)).withColor(LABEL_COLOR);
+        return Component.literal(String.join(" · ", parts)).withColor(LABEL_COLOR);
     }
 
     /** "  1.9km" to the nearest spot, or nothing without a player. */
-    private static Text distanceSuffix(List<List<Integer>> spots) {
+    private static Component distanceSuffix(List<List<Integer>> spots) {
         double distance = distanceTo(nearest(spots));
-        if (distance == Double.MAX_VALUE) return Text.empty();
-        return Text.literal("  " + LocationNames.formatDistance(distance)).withColor(DISTANCE_COLOR);
+        if (distance == Double.MAX_VALUE) return Component.empty();
+        return Component.literal("  " + LocationNames.formatDistance(distance)).withColor(DISTANCE_COLOR);
     }
 
     /** A clickable "[Map]" for chat that opens the web map with the (at most 50) nearest spots marked. */
-    private static Text mapChatLink(List<List<Integer>> spots) {
+    private static Component mapChatLink(List<List<Integer>> spots) {
         // At most the 50 nearest spots, so the link stays a sane length (some resources have thousands of nodes).
         List<List<Integer>> sorted = new ArrayList<>(spots);
         sorted.sort(java.util.Comparator.comparingDouble(ObtainingInfoScreen::distanceTo));
         String coords = sorted.stream().limit(50).map(s -> s.get(0) + "," + s.get(1) + "," + s.get(2)).collect(Collectors.joining(","));
         try {
             URI uri = new URI("https://map.wynncraft.com/?coords=" + coords);
-            return Text.literal("[Map]").styled(style -> style.withColor(Formatting.GREEN).withClickEvent(new net.minecraft.text.ClickEvent.OpenUrl(uri)));
+            return Component.literal("[Map]").withStyle(style -> style.withColor(ChatFormatting.GREEN).withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenUrl(uri)));
         } catch (Exception e) {
-            return Text.empty();
+            return Component.empty();
         }
     }
 
     /** Lists up to 5 more spots after the first one in chat, nearest first: "x, y, z" (clickable for Wynntils users). */
     private static void chatMoreSpots(List<List<Integer>> sorted) {
         int shown = Math.min(sorted.size(), 6);
-        for (int i = 1; i < shown; i++) chat(Text.literal("  ").append(describe(sorted.get(i))));
-        if (sorted.size() > shown) chat(Text.literal("  … and " + (sorted.size() - shown) + " more (see [Map])").withColor(LABEL_COLOR));
+        for (int i = 1; i < shown; i++) chat(Component.literal("  ").append(describe(sorted.get(i))));
+        if (sorted.size() > shown) chat(Component.literal("  … and " + (sorted.size() - shown) + " more (see [Map])").withColor(LABEL_COLOR));
     }
 
     /**
@@ -312,17 +311,17 @@ public class ObtainingInfoScreen extends Screen {
         return new Link(active ? "Clear beacon" : "Beacon", () -> {
             if (BeaconManager.itemBeaconLocation != null && title.equals(BeaconManager.itemBeaconTitle)) {
                 BeaconManager.clearItemBeacon();
-                chat(Text.literal("Beacon cleared").withColor(LABEL_COLOR));
+                chat(Component.literal("Beacon cleared").withColor(LABEL_COLOR));
             } else {
                 List<Integer> spot = nearest(spots);
                 BeaconManager.setItemBeacon(new Coordinates(spot.get(0), spot.get(1), spot.get(2)), title, spot.size() > 3 ? spot.get(3) : 0);
-                MutableText message = Text.literal("Beacon set: ").withColor(LABEL_COLOR).append(Text.literal(title + "  ").withColor(TEXT_COLOR))
+                MutableComponent message = Component.literal("Beacon set: ").withColor(LABEL_COLOR).append(Component.literal(title + "  ").withColor(TEXT_COLOR))
                         .append(describe(spot));
-                if (spots.size() > 1) message.append(Text.literal("  nearest of " + spots.size()).withColor(LABEL_COLOR));
-                chat(message.append(Text.literal("  ")).append(mapChatLink(spots)).append(Text.literal(" "))
+                if (spots.size() > 1) message.append(Component.literal("  nearest of " + spots.size()).withColor(LABEL_COLOR));
+                chat(message.append(Component.literal("  ")).append(mapChatLink(spots)).append(Component.literal(" "))
                         .append(BeaconCommand.clearLink("/am beacon clear")));
             }
-            clearAndInit();
+            rebuildWidgets();
         });
     }
 
@@ -335,11 +334,11 @@ public class ObtainingInfoScreen extends Screen {
         return new Link(active ? "Clear totem" : "Totem", () -> {
             if (TotemHighlight.isActiveFor(mob)) {
                 BeaconManager.clearItemBeacon();
-                chat(Text.literal("Totem spot cleared").withColor(LABEL_COLOR));
+                chat(Component.literal("Totem spot cleared").withColor(LABEL_COLOR));
             } else {
                 TotemHighlight.start(spots.stream().map(s -> new TotemPlanner.Spot(s.get(0), s.get(1), s.get(2), s.size() > 3 ? s.get(3) : 0)).toList(), mob, false);
             }
-            clearAndInit();
+            rebuildWidgets();
         });
     }
 
@@ -352,18 +351,18 @@ public class ObtainingInfoScreen extends Screen {
         return new Link(active ? "Clear spots" : "Spots", () -> {
             if (SpawnSpots.isActiveFor(name)) {
                 SpawnSpots.clear();
-                chat(Text.literal("Spawn spots cleared").withColor(LABEL_COLOR));
+                chat(Component.literal("Spawn spots cleared").withColor(LABEL_COLOR));
             } else {
                 SpawnSpots.start(spots, name);
                 // The coordinates, nearest first, and the web map (these used to be their own links).
                 List<List<Integer>> sorted = spots.stream()
                         .map(s -> List.of((int) Math.floor(s.x()), (int) Math.round(Double.isNaN(s.y()) ? 0 : s.y()), (int) Math.floor(s.z()), (int) Math.round(s.radius())))
                         .sorted(java.util.Comparator.comparingDouble(ObtainingInfoScreen::distanceTo)).toList();
-                chat(Text.literal("Nearest: ").withColor(LABEL_COLOR).append(describe(sorted.getFirst()))
-                        .append(Text.literal("  ")).append(mapChatLink(sorted)));
+                chat(Component.literal("Nearest: ").withColor(LABEL_COLOR).append(describe(sorted.getFirst()))
+                        .append(Component.literal("  ")).append(mapChatLink(sorted)));
                 chatMoreSpots(sorted);
             }
-            clearAndInit();
+            rebuildWidgets();
         });
     }
 
@@ -372,25 +371,25 @@ public class ObtainingInfoScreen extends Screen {
     }
 
     /** "869, 123, -616  within 10 blocks  in Thesead  245m away" */
-    private static Text describe(List<Integer> spot) {
-        MutableText text = Text.literal(spot.get(0) + ", " + spot.get(1) + ", " + spot.get(2)).formatted(Formatting.AQUA);
-        if (spot.size() > 3 && spot.get(3) > 0) text.append(Text.literal("  within " + spot.get(3) + " blocks").withColor(LABEL_COLOR));
+    private static Component describe(List<Integer> spot) {
+        MutableComponent text = Component.literal(spot.get(0) + ", " + spot.get(1) + ", " + spot.get(2)).withStyle(ChatFormatting.AQUA);
+        if (spot.size() > 3 && spot.get(3) > 0) text.append(Component.literal("  within " + spot.get(3) + " blocks").withColor(LABEL_COLOR));
         String place = LocationNames.describe(spot.get(0), spot.get(2));
-        if (place != null) text.append(Text.literal("  " + place).withColor(TEXT_COLOR));
+        if (place != null) text.append(Component.literal("  " + place).withColor(TEXT_COLOR));
         double distance = distanceTo(spot);
-        if (distance < Double.MAX_VALUE) text.append(Text.literal("  " + LocationNames.formatDistance(distance) + " away").formatted(Formatting.YELLOW));
+        if (distance < Double.MAX_VALUE) text.append(Component.literal("  " + LocationNames.formatDistance(distance) + " away").withStyle(ChatFormatting.YELLOW));
         return text;
     }
 
-    private static void chat(Text message) {
-        MinecraftClient client = MinecraftClient.getInstance();
+    private static void chat(Component message) {
+        Minecraft client = Minecraft.getInstance();
         if (client.player != null) {
-            client.player.sendMessage(Text.literal("[AvoMod] ").formatted(Formatting.DARK_AQUA).append(message), false);
+            client.player.displayClientMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA).append(message), false);
         }
     }
 
     private static double distanceTo(List<Integer> spot) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client.player == null) return Double.MAX_VALUE;
         double dx = spot.get(0) - client.player.getX(), dz = spot.get(2) - client.player.getZ();
         return Math.sqrt(dx * dx + dz * dz);
@@ -408,27 +407,27 @@ public class ObtainingInfoScreen extends Screen {
     // ------------------------------------------------------------------------------------------------- drawing
 
     @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
         super.renderBackground(context, mouseX, mouseY, delta);
         // Drawn here, on its own layer below render(), so text and links can never end up underneath it.
         int border = 0xFF000000 | wynnItem.getBackgroundColor();
         context.fill(panelX, panelY, panelX + PANEL_WIDTH, panelY + panelHeight, BACKGROUND);
-        context.drawStrokedRectangle(panelX, panelY, PANEL_WIDTH, panelHeight, border);
-        context.drawHorizontalLine(panelX + PADDING, panelX + PANEL_WIDTH - PADDING - 1, panelY + HEADER_HEIGHT, 0x40FFFFFF);
+        context.renderOutline(panelX, panelY, PANEL_WIDTH, panelHeight, border);
+        context.hLine(panelX + PADDING, panelX + PANEL_WIDTH - PADDING - 1, panelY + HEADER_HEIGHT, 0x40FFFFFF);
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
         hitboxes.clear();
 
         // Header: icon, name, summary, and links on the right.
-        context.drawItem(itemStack, panelX + PADDING, panelY + PADDING + 2);
+        context.renderItem(itemStack, panelX + PADDING, panelY + PADDING + 2);
         int textX = panelX + PADDING + 22;
-        context.drawTextWithShadow(textRenderer, wynnItem.getFormattedDisplayName(wynnItem.name), textX, panelY + PADDING, 0xFFFFFFFF);
-        context.drawTextWithShadow(textRenderer, fitted(subtitle(), panelX + PANEL_WIDTH - PADDING - textX), textX, panelY + PADDING + 12, LABEL_COLOR);
+        context.drawString(font, wynnItem.getFormattedDisplayName(wynnItem.name), textX, panelY + PADDING, 0xFFFFFFFF);
+        context.drawString(font, fitted(subtitle(), panelX + PANEL_WIDTH - PADDING - textX), textX, panelY + PADDING + 12, LABEL_COLOR);
         int right = panelX + PANEL_WIDTH - PADDING;
-        right = drawLink(context, new Link("×", this::close), right, panelY + PADDING, mouseX, mouseY) - 8;
+        right = drawLink(context, new Link("×", this::onClose), right, panelY + PADDING, mouseX, mouseY) - 8;
         drawLink(context, new Link("Wiki", () -> InventoryOverlayUtils.openWikiURL(wynnItem, this)), right, panelY + PADDING, mouseX, mouseY);
 
         // Content, clipped to the panel and scrollable.
@@ -445,11 +444,11 @@ public class ObtainingInfoScreen extends Screen {
                 }
                 // Shorten the text with "…" so it never runs into the links; the trailing part (distance) always stays.
                 int available = (row.links().isEmpty() ? panelX + PANEL_WIDTH - PADDING : linkRight) - (panelX + PADDING);
-                int trailingWidth = textRenderer.getWidth(row.trailing());
-                OrderedText main = fitted(row.text(), available - trailingWidth);
+                int trailingWidth = font.width(row.trailing());
+                FormattedCharSequence main = fitted(row.text(), available - trailingWidth);
                 int x = panelX + PADDING;
-                context.drawTextWithShadow(textRenderer, main, x, y + 2, TEXT_COLOR);
-                if (trailingWidth > 0) context.drawTextWithShadow(textRenderer, row.trailing(), x + textRenderer.getWidth(main), y + 2, TEXT_COLOR);
+                context.drawString(font, main, x, y + 2, TEXT_COLOR);
+                if (trailingWidth > 0) context.drawString(font, row.trailing(), x + font.width(main), y + 2, TEXT_COLOR);
             }
             y += ROW_HEIGHT;
         }
@@ -465,23 +464,23 @@ public class ObtainingInfoScreen extends Screen {
     }
 
     /** Draws a link right-aligned at {@code right}, returns its left edge. Only clickable inside the visible area. */
-    private int drawLink(DrawContext context, Link link, int right, int y, int mouseX, int mouseY) {
-        int w = textRenderer.getWidth(link.label());
+    private int drawLink(GuiGraphics context, Link link, int right, int y, int mouseX, int mouseY) {
+        int w = font.width(link.label());
         int x = right - w;
         boolean visible = y >= panelY && y + 9 <= panelY + panelHeight
                 && (y < contentTop || (y + 9 > contentTop && y < contentBottom));
         boolean hovered = visible && mouseX >= x - 1 && mouseX <= right + 1 && mouseY >= y - 1 && mouseY <= y + 9;
-        MutableText text = Text.literal(link.label());
-        if (hovered) text.formatted(Formatting.UNDERLINE);
-        context.drawTextWithShadow(textRenderer, text, x, y, hovered ? LINK_HOVER_COLOR : LINK_COLOR);
+        MutableComponent text = Component.literal(link.label());
+        if (hovered) text.withStyle(ChatFormatting.UNDERLINE);
+        context.drawString(font, text, x, y, hovered ? LINK_HOVER_COLOR : LINK_COLOR);
         if (visible) hitboxes.add(new Hitbox(x - 1, y - 1, right + 1, y + 9, link.action()));
         return x;
     }
 
-    private OrderedText fitted(Text text, int maxWidth) {
-        if (textRenderer.getWidth(text) <= maxWidth) return text.asOrderedText();
-        StringVisitable trimmed = textRenderer.trimToWidth(text, maxWidth - textRenderer.getWidth("…"));
-        return Language.getInstance().reorder(StringVisitable.concat(trimmed, Text.literal("…").withColor(LABEL_COLOR)));
+    private FormattedCharSequence fitted(Component text, int maxWidth) {
+        if (font.width(text) <= maxWidth) return text.getVisualOrderText();
+        FormattedText trimmed = font.substrByWidth(text, maxWidth - font.width("…"));
+        return Language.getInstance().getVisualOrder(FormattedText.composite(trimmed, Component.literal("…").withColor(LABEL_COLOR)));
     }
 
     private int maxScroll() {
@@ -498,7 +497,7 @@ public class ObtainingInfoScreen extends Screen {
     // ------------------------------------------------------------------------------------------------- input
 
     @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         if (click.button() == 0) {
             for (Hitbox h : hitboxes) {
                 if (click.x() >= h.x1() && click.x() <= h.x2() && click.y() >= h.y1() && click.y() <= h.y2()) {
@@ -508,7 +507,7 @@ public class ObtainingInfoScreen extends Screen {
             }
             boolean outside = click.x() < panelX || click.x() > panelX + PANEL_WIDTH || click.y() < panelY || click.y() > panelY + panelHeight;
             if (outside) {
-                close();
+                onClose();
                 return true;
             }
         }
@@ -522,12 +521,12 @@ public class ObtainingInfoScreen extends Screen {
     }
 
     @Override
-    public void close() {
-        MinecraftClient.getInstance().setScreen(parentScreen);
+    public void onClose() {
+        Minecraft.getInstance().setScreen(parentScreen);
     }
 
     @Override
-    public boolean shouldPause() {
+    public boolean isPauseScreen() {
         return false;
     }
 }

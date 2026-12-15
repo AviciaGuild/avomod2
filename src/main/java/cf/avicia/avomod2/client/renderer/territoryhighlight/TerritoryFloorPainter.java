@@ -1,16 +1,15 @@
 package cf.avicia.avomod2.client.renderer.territoryhighlight;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.DrawStyle;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.debug.gizmo.GizmoDrawing;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * "Highlight floor": paints the ground near the player by block. Blocks inside the territory are green (tops and
@@ -28,15 +27,15 @@ public final class TerritoryFloorPainter {
     private static final double GRID_RADIUS = 16;
     private static final long BUILD_BUDGET_NANOS = 1_000_000;
 
-    private record Prim(boolean isLine, Vec3d a, Vec3d b, Vec3d c, Vec3d d, int color, double cx, double cy, double cz, double radius) {
-        static Prim of(boolean isLine, Vec3d a, Vec3d b, Vec3d c, Vec3d d, int color) {
-            Vec3d min = new Vec3d(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.min(a.z, b.z));
-            Vec3d max = new Vec3d(Math.max(a.x, b.x), Math.max(a.y, b.y), Math.max(a.z, b.z));
+    private record Prim(boolean isLine, Vec3 a, Vec3 b, Vec3 c, Vec3 d, int color, double cx, double cy, double cz, double radius) {
+        static Prim of(boolean isLine, Vec3 a, Vec3 b, Vec3 c, Vec3 d, int color) {
+            Vec3 min = new Vec3(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.min(a.z, b.z));
+            Vec3 max = new Vec3(Math.max(a.x, b.x), Math.max(a.y, b.y), Math.max(a.z, b.z));
             if (c != null) {
-                min = new Vec3d(Math.min(min.x, Math.min(c.x, d.x)), Math.min(min.y, Math.min(c.y, d.y)), Math.min(min.z, Math.min(c.z, d.z)));
-                max = new Vec3d(Math.max(max.x, Math.max(c.x, d.x)), Math.max(max.y, Math.max(c.y, d.y)), Math.max(max.z, Math.max(c.z, d.z)));
+                min = new Vec3(Math.min(min.x, Math.min(c.x, d.x)), Math.min(min.y, Math.min(c.y, d.y)), Math.min(min.z, Math.min(c.z, d.z)));
+                max = new Vec3(Math.max(max.x, Math.max(c.x, d.x)), Math.max(max.y, Math.max(c.y, d.y)), Math.max(max.z, Math.max(c.z, d.z)));
             }
-            Vec3d center = min.add(max).multiply(0.5);
+            Vec3 center = min.add(max).scale(0.5);
             return new Prim(isLine, a, b, c, d, color, center.x, center.y, center.z, max.subtract(min).length() / 2);
         }
     }
@@ -52,16 +51,16 @@ public final class TerritoryFloorPainter {
     }
 
     public static void render(int startX, int startZ, int endX, int endZ) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.world == null || client.player == null) return;
-        Vec3d player = client.player.getEntityPos();
-        int playerY = client.player.getBlockPos().getY();
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || client.player == null) return;
+        Vec3 player = client.player.position();
+        int playerY = client.player.blockPosition().getY();
         SurfaceHeights.beginFrame(playerY);
 
         String key = startX + "," + startZ + "," + endX + "," + endZ + "|" + (int) Math.floor(player.x / 2) + ","
                 + (int) Math.floor(player.z / 2) + "|" + SurfaceHeights.generation;
         if (builder == null && !key.equals(shapesKey)) {
-            builder = new Builder(client.world, player, playerY, startX, startZ, endX, endZ);
+            builder = new Builder(client.level, player, playerY, startX, startZ, endX, endZ);
             shapesKey = key;
         }
         if (builder != null && builder.step(System.nanoTime() + BUILD_BUDGET_NANOS)) {
@@ -72,12 +71,12 @@ public final class TerritoryFloorPainter {
     }
 
     /** Draws the built shapes that are inside the camera's view cone. */
-    private static void draw(MinecraftClient client) {
-        Camera camera = client.gameRenderer.getCamera();
-        Vec3d cam = camera.getCameraPos();
-        Vec3d look = Vec3d.fromPolar(camera.getPitch(), camera.getYaw());
-        double aspect = (double) client.getWindow().getFramebufferWidth() / Math.max(1, client.getWindow().getFramebufferHeight());
-        double tanHalfV = Math.tan(Math.toRadians(client.options.getFov().getValue()) / 2);
+    private static void draw(Minecraft client) {
+        Camera camera = client.gameRenderer.getMainCamera();
+        Vec3 cam = camera.position();
+        Vec3 look = Vec3.directionFromRotation(camera.xRot(), camera.yRot());
+        double aspect = (double) client.getWindow().getWidth() / Math.max(1, client.getWindow().getHeight());
+        double tanHalfV = Math.tan(Math.toRadians(client.options.fov().get()) / 2);
         // Cone around the screen diagonal, plus a margin for FOV effects (sprinting etc.).
         double halfAngle = Math.atan(tanHalfV * Math.sqrt(1 + aspect * aspect)) + Math.toRadians(10);
         for (Prim p : shapes) {
@@ -88,11 +87,11 @@ public final class TerritoryFloorPainter {
                 if (angle > halfAngle + Math.asin(Math.min(1, p.radius / dist))) continue;
             }
             if (p.isLine) {
-                GizmoDrawing.line(p.a, p.b, p.color, 1);
+                Gizmos.line(p.a, p.b, p.color, 1);
             } else {
                 // Both windings so step sides are visible from either side.
-                GizmoDrawing.quad(p.a, p.b, p.c, p.d, DrawStyle.filled(p.color));
-                GizmoDrawing.quad(p.d, p.c, p.b, p.a, DrawStyle.filled(p.color));
+                Gizmos.rect(p.a, p.b, p.c, p.d, GizmoStyle.fill(p.color));
+                Gizmos.rect(p.d, p.c, p.b, p.a, GizmoStyle.fill(p.color));
             }
         }
     }
@@ -105,8 +104,8 @@ public final class TerritoryFloorPainter {
     /** Resumable build: processes columns along X until the time budget for this frame is used up. */
     private static final class Builder {
         final List<Prim> out = new ArrayList<>();
-        final ClientWorld world;
-        final Vec3d origin;
+        final ClientLevel world;
+        final Vec3 origin;
         final int playerY, startX, startZ, endX, endZ, x0, x1, z0, z1, width;
         int x;
         double[] prevRow = null;
@@ -114,7 +113,7 @@ public final class TerritoryFloorPainter {
         // Top faces are merged in 2D: a strip (same z range, height, colour) continues from column to column.
         Map<TopKey, Integer> open = new HashMap<>();
 
-        Builder(ClientWorld world, Vec3d origin, int playerY, int startX, int startZ, int endX, int endZ) {
+        Builder(ClientLevel world, Vec3 origin, int playerY, int startX, int startZ, int endX, int endZ) {
             this.world = world;
             this.origin = origin;
             this.playerY = playerY;
@@ -165,10 +164,10 @@ public final class TerritoryFloorPainter {
 
         void top(int fromX, int toX, TopKey k) {
             double y = k.y + 0.02;
-            out.add(Prim.of(false, new Vec3d(fromX, y, k.z0), new Vec3d(fromX, y, k.z1), new Vec3d(toX, y, k.z1), new Vec3d(toX, y, k.z0), k.color));
+            out.add(Prim.of(false, new Vec3(fromX, y, k.z0), new Vec3(fromX, y, k.z1), new Vec3(toX, y, k.z1), new Vec3(toX, y, k.z0), k.color));
         }
 
-        void quad(Vec3d a, Vec3d b, Vec3d c, Vec3d d, int color) {
+        void quad(Vec3 a, Vec3 b, Vec3 c, Vec3 d, int color) {
             if ((color >>> 24) != 0) out.add(Prim.of(false, a, b, c, d, color));
         }
 
@@ -204,17 +203,17 @@ public final class TerritoryFloorPainter {
                 if (i > 0 && !Double.isNaN(h) && !Double.isNaN(row[i - 1])) {
                     double hn = row[i - 1];
                     if (h > hn + 0.01) {
-                        quad(new Vec3d(x, hn, z), new Vec3d(x + 1, hn, z), new Vec3d(x + 1, h, z), new Vec3d(x, h, z), colors[i]);
+                        quad(new Vec3(x, hn, z), new Vec3(x + 1, hn, z), new Vec3(x + 1, h, z), new Vec3(x, h, z), colors[i]);
                     } else if (hn > h + 0.01) {
-                        quad(new Vec3d(x, h, z), new Vec3d(x + 1, h, z), new Vec3d(x + 1, hn, z), new Vec3d(x, hn, z), colors[i - 1]);
+                        quad(new Vec3(x, h, z), new Vec3(x + 1, h, z), new Vec3(x + 1, hn, z), new Vec3(x, hn, z), colors[i - 1]);
                     }
                 }
                 if (prevRow != null && !Double.isNaN(h) && !Double.isNaN(prevRow[i])) {
                     double hn = prevRow[i];
                     if (h > hn + 0.01) {
-                        quad(new Vec3d(x, hn, z), new Vec3d(x, hn, z + 1), new Vec3d(x, h, z + 1), new Vec3d(x, h, z), colors[i]);
+                        quad(new Vec3(x, hn, z), new Vec3(x, hn, z + 1), new Vec3(x, h, z + 1), new Vec3(x, h, z), colors[i]);
                     } else if (hn > h + 0.01) {
-                        quad(new Vec3d(x, h, z), new Vec3d(x, h, z + 1), new Vec3d(x, hn, z + 1), new Vec3d(x, hn, z), prevColors[i]);
+                        quad(new Vec3(x, h, z), new Vec3(x, h, z + 1), new Vec3(x, hn, z + 1), new Vec3(x, hn, z), prevColors[i]);
                     }
                 }
             }
@@ -227,8 +226,8 @@ public final class TerritoryFloorPainter {
                 double t = d / GRID_RADIUS;
                 int color = argb(0.5 * (1 - t * t * (3 - 2 * t)), 0x00FF00);
                 double y = row[i] + 0.03;
-                out.add(Prim.of(true, new Vec3d(x, y, z), new Vec3d(x + 1, y, z), null, null, color));
-                out.add(Prim.of(true, new Vec3d(x, y, z), new Vec3d(x, y, z + 1), null, null, color));
+                out.add(Prim.of(true, new Vec3(x, y, z), new Vec3(x + 1, y, z), null, null, color));
+                out.add(Prim.of(true, new Vec3(x, y, z), new Vec3(x, y, z + 1), null, null, color));
             }
             prevRow = row;
             prevColors = colors;

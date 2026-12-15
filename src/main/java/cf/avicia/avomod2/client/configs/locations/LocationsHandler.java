@@ -5,10 +5,9 @@ import cf.avicia.avomod2.client.locationselements.ElementGroup;
 import cf.avicia.avomod2.core.CustomFile;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.minecraft.client.MinecraftClient;
-
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
 
 
 public class LocationsHandler {
@@ -71,7 +70,7 @@ public class LocationsHandler {
         String locationText = getLocation(key);
         if (locationText == null) return (float) 0;
 
-        float screenWidth = MinecraftClient.getInstance().getWindow().getScaledWidth() / scale;
+        float screenWidth = Minecraft.getInstance().getWindow().getGuiScaledWidth() / scale;
         float x = (Float.parseFloat(locationText.split(",")[0]) * screenWidth);
         boolean alignment = Boolean.parseBoolean(locationText.split(",")[2]);
 
@@ -82,7 +81,7 @@ public class LocationsHandler {
         String locationText = getLocation(key);
         if (locationText == null) return (float) 0;
 
-        float screenHeight = (MinecraftClient.getInstance().getWindow().getScaledHeight() / scale);
+        float screenHeight = (Minecraft.getInstance().getWindow().getGuiScaledHeight() / scale);
         return Float.parseFloat(locationText.split(",")[1]) * screenHeight;
     }
 }

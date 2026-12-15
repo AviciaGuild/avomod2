@@ -6,8 +6,11 @@ import cf.avicia.avomod2.utils.Utils;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,18 +31,18 @@ public class CongratulateCommand {
                             String username = getString(context, "name");
                             if (congratulateWorthyPlayers.contains(username)) {
                                 String congratulateMessage = ConfigsHandler.getConfig("congratsMessage");
-                                if (MinecraftClient.getInstance().getNetworkHandler() != null && congratulateMessage != null) {
-                                    MinecraftClient.getInstance().getNetworkHandler().sendChatCommand(String.format("msg %s %s", username, congratulateMessage));
+                                if (Minecraft.getInstance().getConnection() != null && congratulateMessage != null) {
+                                    Minecraft.getInstance().getConnection().sendCommand(String.format("msg %s %s", username, congratulateMessage));
                                     congratulateWorthyPlayers.remove(username);
                                 }
                             } else {
-                                CommandFeedback.send(context, Text.literal(String.format("§b%s §7has nothing to be congratulated for!", username)));
+                                CommandFeedback.send(context, Component.literal(String.format("§b%s §7has nothing to be congratulated for!", username)));
                             }
                             return 0;
                         }));
     }
 
-    public static Text onMessage(Text message) {
+    public static Component onMessage(Component message) {
         if (ConfigsHandler.getConfigBoolean("clickToSayCongrats")) {
             Pattern pattern = Pattern.compile("\\[!] Congratulations to (\\w+) for reaching .+!");
             String rawMessage = Utils.getUnformattedString(Utils.textWithoutTimeStamp(message).getString());
@@ -48,12 +51,12 @@ public class CongratulateCommand {
                 String username = matcher.group(1);
                 congratulateWorthyPlayers.add(username);
                 String congratsCommand = String.format("/avomod congratulate %s", username);
-                MutableText congratulateMessage = Text.literal(" §b§nClick to say Congratulations!");
-                congratulateMessage.fillStyle(congratulateMessage.getStyle()
+                MutableComponent congratulateMessage = Component.literal(" §b§nClick to say Congratulations!");
+                congratulateMessage.withStyle(congratulateMessage.getStyle()
                         .withClickEvent(new ClickEvent.RunCommand(congratsCommand))
-                        .withHoverEvent(new HoverEvent.ShowText(Text.of(congratsCommand)))
+                        .withHoverEvent(new HoverEvent.ShowText(Component.nullToEmpty(congratsCommand)))
                 );
-                MutableText messageCopy = message.copy();
+                MutableComponent messageCopy = message.copy();
                 messageCopy.getSiblings().add(congratulateMessage);
                 return messageCopy;
             }

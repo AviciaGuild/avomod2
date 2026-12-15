@@ -1,18 +1,17 @@
 package cf.avicia.avomod2.client.configs;
 
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.Drawable;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.Text;
-
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
 import java.awt.*;
-import java.util.List;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import java.util.List;
 
 public class ConfigsGui extends Screen {
     public final int settingLineHeight = 27;
@@ -26,32 +25,32 @@ public class ConfigsGui extends Screen {
     public Map<String, ArrayList<ConfigsSection>> totalSections = new HashMap<>();
     public int scrollSections; // the index of the first section to be displayed
 
-    public TextFieldWidget searchTextField;
+    public EditBox searchTextField;
 //    public boolean textFieldIsFocused = false;
 
-    public DrawContext drawContext;
+    public GuiGraphics drawContext;
 
     public ConfigsGui() {
-        super(Text.of("AvoMod Configs"));
+        super(Component.nullToEmpty("AvoMod Configs"));
     }
 
 //    private final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
 
     @Override
-    public void render(DrawContext drawContext, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
         this.drawContext = drawContext;
 //        // Makes blur
 //        this.renderBackground(drawContext, mouseX, mouseY, delta);
-        drawContext.getMatrices().pushMatrix();
-        drawContext.getMatrices().scale(2.0F, 2.0F, drawContext.getMatrices());
-        drawContext.drawCenteredTextWithShadow(textRenderer, "AvoMod Configs", this.width / 4, 10, 0x1B33CF);
-        drawContext.getMatrices().popMatrix();
+        drawContext.pose().pushMatrix();
+        drawContext.pose().scale(2.0F, 2.0F, drawContext.pose());
+        drawContext.drawCenteredString(font, "AvoMod Configs", this.width / 4, 10, 0x1B33CF);
+        drawContext.pose().popMatrix();
 
         Screens.getButtons(this).clear();
 
         this.textFieldsList = new ArrayList<>();
 
-        if (searchTextField.getText().length() > 0) {
+        if (searchTextField.getValue().length() > 0) {
             drawSections(drawContext, getSectionsBySearch());
         } else if (!selectedCategory.equals("All")) {
             drawSections(drawContext, totalSections.get(selectedCategory));
@@ -63,14 +62,14 @@ public class ConfigsGui extends Screen {
         }
 
         addTextFieldToButtonList(searchTextField);
-        if (searchTextField.getText().length() == 0 && !searchTextField.isFocused()) {
+        if (searchTextField.getValue().length() == 0 && !searchTextField.isFocused()) {
             searchTextField.setSuggestion("Type here to search...");
         } else {
             searchTextField.setSuggestion("");
         }
 
         try {
-            for (Drawable drawable : this.drawables) {
+            for (Renderable drawable : this.renderables) {
                 drawable.render(drawContext, mouseX, mouseY, delta);
             }
         } catch (Exception e) {
@@ -78,8 +77,8 @@ public class ConfigsGui extends Screen {
         }
     }
 
-    public void drawSections(DrawContext drawContext, ArrayList<ConfigsSection> sectionsList) {
-        drawContext.drawVerticalLine(this.width / 16 + 110, startingHeight - 10, this.height - 10, Color.WHITE.getRGB());
+    public void drawSections(GuiGraphics drawContext, ArrayList<ConfigsSection> sectionsList) {
+        drawContext.vLine(this.width / 16 + 110, startingHeight - 10, this.height - 10, Color.WHITE.getRGB());
         ArrayList<ConfigsSection> sectionsToShow = new ArrayList<>(sectionsList.subList(scrollSections, Math.min(scrollSections + (this.height - startingHeight) / (settingLineHeight + settingHeight), sectionsList.size())));
 
         for (ConfigsSection configsSection : sectionsToShow) {
@@ -88,13 +87,13 @@ public class ConfigsGui extends Screen {
         }
 
         if (sectionsToShow.size() == 0) {
-            drawContext.drawTextWithShadow(textRenderer, Text.of("[No Settings Found]"), this.width / 16 + 118, startingHeight, new Color(127, 127, 127).getRGB());
+            drawContext.drawString(font, Component.nullToEmpty("[No Settings Found]"), this.width / 16 + 118, startingHeight, new Color(127, 127, 127).getRGB());
         }
 
         if (sectionsToShow.size() < sectionsList.size()) { // if not all configs fit on screen
             double segmentHeight = (double) ((height / 16 * 15) - startingHeight) / sectionsList.size();
-            drawContext.drawVerticalLine(this.width / 16 * 15 + 5, startingHeight, height / 16 * 15, Color.DARK_GRAY.getRGB());
-            drawContext.drawVerticalLine(this.width / 16 * 15 + 5, startingHeight + (int) (segmentHeight * scrollSections), startingHeight + (int) (segmentHeight * (scrollSections + sectionsToShow.size())), new Color(32, 110, 225).getRGB());
+            drawContext.vLine(this.width / 16 * 15 + 5, startingHeight, height / 16 * 15, Color.DARK_GRAY.getRGB());
+            drawContext.vLine(this.width / 16 * 15 + 5, startingHeight + (int) (segmentHeight * scrollSections), startingHeight + (int) (segmentHeight * (scrollSections + sectionsToShow.size())), new Color(32, 110, 225).getRGB());
         }
 
         addCategories(categories);
@@ -136,7 +135,7 @@ public class ConfigsGui extends Screen {
         }
 
         setCategory(categories.get(0).title);
-        searchTextField = new SearchTextField(textRenderer, width / 16, startingHeight - settingHeight - 10, 200, 17, this);
+        searchTextField = new SearchTextField(font, width / 16, startingHeight - settingHeight - 10, 200, 17, this);
     }
 
     @Override
@@ -170,7 +169,7 @@ public class ConfigsGui extends Screen {
     }
 
     public ArrayList<ConfigsSection> getSectionsBySearch(String category) {
-        String search = searchTextField.getText();
+        String search = searchTextField.getValue();
         ArrayList<ConfigsSection> returnSections = new ArrayList<>();
 
         ArrayList<ConfigsSection> allSections = new ArrayList<>();
@@ -188,7 +187,7 @@ public class ConfigsGui extends Screen {
     }
 
     @Override
-    public boolean keyPressed(KeyInput keyInput) {
+    public boolean keyPressed(KeyEvent keyInput) {
 
         if (searchTextField.isFocused()) {
             scrollSections = 0;
@@ -196,8 +195,8 @@ public class ConfigsGui extends Screen {
         searchTextField.keyPressed(keyInput);
 
 
-        if (keyInput.getKeycode() == 15) {
-            if (keyInput.hasShift()) {
+        if (keyInput.input() == 15) {
+            if (keyInput.hasShiftDown()) {
                 previousCategory();
             } else {
                 nextCategory();
@@ -223,7 +222,7 @@ public class ConfigsGui extends Screen {
         textFieldsList.add(textField);
     }
 
-    public void addTextFieldToButtonList(TextFieldWidget textField) {
+    public void addTextFieldToButtonList(EditBox textField) {
         if (!Screens.getButtons(this).contains(textField)) {
             Screens.getButtons(this).add(textField);
         }
@@ -249,14 +248,14 @@ public class ConfigsGui extends Screen {
     }
 
     @Override
-    public void close() {
+    public void onClose() {
         for (ConfigsTextField textField : this.textFieldsList) {
-            if (Pattern.matches(textField.finalValidation, textField.getText())) {
-                textField.configsSection.updateConfigs(textField.getText());
+            if (Pattern.matches(textField.finalValidation, textField.getValue())) {
+                textField.configsSection.updateConfigs(textField.getValue());
             }
         }
 
-        super.close();
+        super.onClose();
     }
 
     public void scroll(int amount, int mouseX) {
@@ -265,7 +264,7 @@ public class ConfigsGui extends Screen {
         int settingsOnScreen = (this.height - startingHeight) / configHeight;
 
         // no need to scroll if every setting fits on screen
-        if (searchTextField.getText().length() > 0) {
+        if (searchTextField.getValue().length() > 0) {
             if (settingsOnScreen > getSectionsBySearch().size()) return;
         } else {
             if (settingsOnScreen > totalSections.get(selectedCategory).size()) return;
@@ -273,7 +272,7 @@ public class ConfigsGui extends Screen {
 
         scrollSections -= amount;
         if (scrollSections < 0) scrollSections = 0;
-        if (searchTextField.getText().length() > 0) {
+        if (searchTextField.getValue().length() > 0) {
             if (scrollSections > getSectionsBySearch().size() - settingsOnScreen)
                 scrollSections = getSectionsBySearch().size() - settingsOnScreen;
         } else {
@@ -287,7 +286,7 @@ public class ConfigsGui extends Screen {
 
 
         ArrayList<ConfigsSection> sectionList;
-        if (searchTextField.getText().length() > 0) {
+        if (searchTextField.getValue().length() > 0) {
             sectionList = getSectionsBySearch();
         } else {
             sectionList = new ArrayList<>(totalSections.get(selectedCategory).subList(scrollSections, Math.min(scrollSections + (this.height - startingHeight) / (settingLineHeight + settingHeight), totalSections.get(selectedCategory).size())));
@@ -325,13 +324,13 @@ public class ConfigsGui extends Screen {
             if (config.defaultValue.equals("Edit")) {
                 choices = new String[]{"Edit"};
             }
-            int width = Stream.of(choices).mapToInt(textRenderer::getWidth).max().getAsInt() + 10;
+            int width = Stream.of(choices).mapToInt(font::width).max().getAsInt() + 10;
 
             ConfigsButton configButton = new ConfigsButton(this.width / 16 + 121, configPlacement * settingLineHeight + startingHeight - 4 + (settingHeight * (configPlacement + 1)), width, choices, config.defaultValue);
             sectionToAdd = new ConfigsSection(config.configsCategory, config.sectionText, configButton, config.configsKey);
         } else {
-            ConfigsTextField textField = new ConfigsTextField(((ConfigInput) config).allowedInputs, ((ConfigInput) config).finalValidation, textRenderer, this.width / 16 + 122, configPlacement * settingLineHeight + startingHeight - 2 + (settingHeight * (configPlacement + 1)), this.width / 4, 16);
-            textField.setText(config.defaultValue);
+            ConfigsTextField textField = new ConfigsTextField(((ConfigInput) config).allowedInputs, ((ConfigInput) config).finalValidation, font, this.width / 16 + 122, configPlacement * settingLineHeight + startingHeight - 2 + (settingHeight * (configPlacement + 1)), this.width / 4, 16);
+            textField.setValue(config.defaultValue);
             if (((ConfigInput) config).maxLength != 0) {
                 textField.setMaxLength(((ConfigInput) config).maxLength);
             }

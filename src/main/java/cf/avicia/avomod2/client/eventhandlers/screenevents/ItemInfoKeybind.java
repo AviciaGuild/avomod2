@@ -5,19 +5,18 @@ import cf.avicia.avomod2.inventoryoverlay.gui.ObtainingInfoScreen;
 import cf.avicia.avomod2.inventoryoverlay.item.WynnItem;
 import cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler;
 import cf.avicia.avomod2.utils.Utils;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.impl.client.keybinding.KeyBindingRegistryImpl;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import java.util.Map;
 
 /**
@@ -25,32 +24,32 @@ import java.util.Map;
  * panel for it, the same one as left-clicking an item in the inventory overlay.
  */
 public class ItemInfoKeybind {
-    private static KeyBinding keyBinding;
+    private static KeyMapping keyBinding;
 
     public static void init() {
-        keyBinding = new KeyBinding("Item info for the hovered item", InputUtil.GLFW_KEY_N, AvoMod2Client.avomodCategory);
+        keyBinding = new KeyMapping("Item info for the hovered item", InputConstants.KEY_N, AvoMod2Client.avomodCategory);
         KeyBindingRegistryImpl.registerKeyBinding(keyBinding);
         // Key bindings don't fire while a screen is open, so listen inside inventory screens. Before the screen handles
         // the key, so other mods' screens can't swallow it; ignored while typing in a text field.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (!(screen instanceof HandledScreen<?> handled)) return;
+            if (!(screen instanceof AbstractContainerScreen<?> handled)) return;
             ScreenKeyboardEvents.beforeKeyPress(screen).register((s, key) -> {
-                if (s.getFocused() instanceof TextFieldWidget || !keyBinding.matchesKey(key)) return;
-                Slot slot = handled.focusedSlot;
-                if (slot != null && slot.hasStack()) open(handled, slot.getStack());
+                if (s.getFocused() instanceof EditBox || !keyBinding.matches(key)) return;
+                Slot slot = handled.hoveredSlot;
+                if (slot != null && slot.hasItem()) open(handled, slot.getItem());
             });
         });
     }
 
-    private static void open(HandledScreen<?> screen, ItemStack stack) {
-        MinecraftClient client = MinecraftClient.getInstance();
+    private static void open(AbstractContainerScreen<?> screen, ItemStack stack) {
+        Minecraft client = Minecraft.getInstance();
         Map<String, WynnItem> items = ItemsDataHandler.items;
         String name = itemName(stack);
         WynnItem wynnItem = items == null ? null : items.get(name);
         if (wynnItem == null) {
             if (client.player != null) {
-                client.player.sendMessage(Text.literal("[AvoMod] ").formatted(Formatting.DARK_AQUA)
-                        .append(Text.literal("No item info for \"" + name + "\"").formatted(Formatting.GRAY)), false);
+                client.player.displayClientMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
+                        .append(Component.literal("No item info for \"" + name + "\"").withStyle(ChatFormatting.GRAY)), false);
             }
             return;
         }
@@ -59,7 +58,7 @@ public class ItemInfoKeybind {
 
     /** The plain item name as the item database knows it: no glyphs, colours, "Shiny"/"Unidentified" or tier stars. */
     static String itemName(ItemStack stack) {
-        return cleanName(stack.getName().getString());
+        return cleanName(stack.getHoverName().getString());
     }
 
     static String cleanName(String displayName) {

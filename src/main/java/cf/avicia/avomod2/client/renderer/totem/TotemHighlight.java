@@ -1,17 +1,16 @@
 package cf.avicia.avomod2.client.renderer.totem;
 
 import cf.avicia.avomod2.client.renderer.territoryhighlight.SurfaceHeights;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.debug.gizmo.GizmoDrawing;
-
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 /**
@@ -55,11 +54,11 @@ public final class TotemHighlight {
      * @param nearest true: best placement for the spawn group closest to the player; false: most spots covered nearby
      */
     public static void start(List<TotemPlanner.Spot> spots, String mob, boolean nearest) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client.player == null || spots.isEmpty()) return;
         double px = client.player.getX(), pz = client.player.getZ();
         // Floor levels where the world is loaded, so the vertical range (+-8) can be checked.
-        ClientWorld world = client.world;
+        ClientLevel world = client.level;
         if (world != null) spots = spots.stream().map(sp -> Double.isNaN(sp.level()) ? sp.withLevel(countingLevel(world, sp)) : sp).toList();
         TotemPlanner.Plan newPlan = nearest ? TotemPlanner.planNearest(spots, px, pz, TotemPlanner.DEFAULT_RADIUS)
                 : TotemPlanner.plan(spots, px, pz, TotemPlanner.DEFAULT_RADIUS);
@@ -71,28 +70,28 @@ public final class TotemHighlight {
         setAtMillis = System.currentTimeMillis();
         totemSeen = false;
 
-        net.minecraft.text.MutableText message = Text.literal("[AvoMod] ").formatted(Formatting.DARK_AQUA)
-                .append(Text.literal("Totem spot for " + mob + (nearest ? " (nearest group): " : ": ")).formatted(Formatting.GRAY))
-                .append(Text.literal(x + ", " + z).formatted(Formatting.AQUA));
+        net.minecraft.network.chat.MutableComponent message = Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
+                .append(Component.literal("Totem spot for " + mob + (nearest ? " (nearest group): " : ": ")).withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(x + ", " + z).withStyle(ChatFormatting.AQUA));
         String place = cf.avicia.avomod2.inventoryoverlay.util.LocationNames.describe(x, z);
-        if (place != null) message.append(Text.literal("  " + place).formatted(Formatting.WHITE));
-        message.append(Text.literal("  " + cf.avicia.avomod2.inventoryoverlay.util.LocationNames.formatDistance(Math.hypot(x - px, z - pz)) + " away").formatted(Formatting.YELLOW))
-                .append(Text.literal("  covers " + newPlan.covered().size() + " spawn spot" + (newPlan.covered().size() == 1 ? "" : "s")
+        if (place != null) message.append(Component.literal("  " + place).withStyle(ChatFormatting.WHITE));
+        message.append(Component.literal("  " + cf.avicia.avomod2.inventoryoverlay.util.LocationNames.formatDistance(Math.hypot(x - px, z - pz)) + " away").withStyle(ChatFormatting.YELLOW))
+                .append(Component.literal("  covers " + newPlan.covered().size() + " spawn spot" + (newPlan.covered().size() == 1 ? "" : "s")
                         + (newPlan.covered().size() < newPlan.considered() ? " (" + newPlan.considered() + (nearest ? " in this group" : " within 600m")
-                        + ", the rest are too far apart)" : "") + "  ").formatted(Formatting.GRAY))
-                .append(command(nearest ? "[Best nearby]" : "[Nearest group]", nearest ? "/am totem best" : "/am totem nearest", Formatting.LIGHT_PURPLE))
-                .append(Text.literal(" "))
-                .append(command("[Clear]", "/am totem clear", Formatting.RED));
-        client.player.sendMessage(message, false);
-        client.player.sendMessage(Text.literal("[AvoMod] ").formatted(Formatting.DARK_AQUA)
-                .append(Text.literal("Purple ring").formatted(Formatting.LIGHT_PURPLE))
-                .append(Text.literal(" = totem range (20 blocks, like Wynncraft's own ring), ").formatted(Formatting.GRAY))
-                .append(Text.literal("green").formatted(Formatting.GREEN))
-                .append(Text.literal(" = spawn areas it covers, ").formatted(Formatting.GRAY))
-                .append(Text.literal("red").formatted(Formatting.RED))
-                .append(Text.literal(" = more than 8 blocks above/below, ").formatted(Formatting.GRAY))
-                .append(Text.literal("orange").formatted(Formatting.GOLD))
-                .append(Text.literal(" = further away. Clears when your totem there expires (or /am totem clear).").formatted(Formatting.GRAY)), false);
+                        + ", the rest are too far apart)" : "") + "  ").withStyle(ChatFormatting.GRAY))
+                .append(command(nearest ? "[Best nearby]" : "[Nearest group]", nearest ? "/am totem best" : "/am totem nearest", ChatFormatting.LIGHT_PURPLE))
+                .append(Component.literal(" "))
+                .append(command("[Clear]", "/am totem clear", ChatFormatting.RED));
+        client.player.displayClientMessage(message, false);
+        client.player.displayClientMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
+                .append(Component.literal("Purple ring").withStyle(ChatFormatting.LIGHT_PURPLE))
+                .append(Component.literal(" = totem range (20 blocks, like Wynncraft's own ring), ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal("green").withStyle(ChatFormatting.GREEN))
+                .append(Component.literal(" = spawn areas it covers, ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal("red").withStyle(ChatFormatting.RED))
+                .append(Component.literal(" = more than 8 blocks above/below, ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal("orange").withStyle(ChatFormatting.GOLD))
+                .append(Component.literal(" = further away. Clears when your totem there expires (or /am totem clear).").withStyle(ChatFormatting.GRAY)), false);
     }
 
     /** Re-plans the current mob in the other mode (from the chat links / /am totem). False if nothing is shown. */
@@ -102,8 +101,8 @@ public final class TotemHighlight {
         return true;
     }
 
-    private static Text command(String label, String command, Formatting color) {
-        return Text.literal(label).styled(style -> style.withColor(color).withClickEvent(new net.minecraft.text.ClickEvent.RunCommand(command)));
+    private static Component command(String label, String command, ChatFormatting color) {
+        return Component.literal(label).withStyle(style -> style.withColor(color).withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand(command)));
     }
 
     public static void clear() {
@@ -131,8 +130,8 @@ public final class TotemHighlight {
      * minutes. Called every client tick, checks once a second.
      */
     public static void onTick() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (plan == null || client.world == null || client.player == null || ++tickCounter % 20 != 0) return;
+        Minecraft client = Minecraft.getInstance();
+        if (plan == null || client.level == null || client.player == null || ++tickCounter % 20 != 0) return;
         if (System.currentTimeMillis() - setAtMillis > TIMEOUT_MILLIS) {
             clearWithMessage("Totem spot for " + mobName + " cleared after 30 minutes");
             return;
@@ -156,8 +155,8 @@ public final class TotemHighlight {
      * checked for them. Once their chunks load, fill the heights in and plan again (same mode). Silent unless the
      * recommendation changes. Not done once the player's totem stands there, so the spot doesn't move under it.
      */
-    private static void refineWithLoadedHeights(MinecraftClient client) {
-        ClientWorld world = client.world;
+    private static void refineWithLoadedHeights(Minecraft client) {
+        ClientLevel world = client.level;
         boolean filled = false;
         List<TotemPlanner.Spot> updated = new java.util.ArrayList<>(allSpots.size());
         for (TotemPlanner.Spot spot : allSpots) {
@@ -181,19 +180,19 @@ public final class TotemHighlight {
         if (!changed) return;
         int x = (int) Math.floor(newPlan.x()), z = (int) Math.floor(newPlan.z());
         cf.avicia.avomod2.utils.BeaconManager.setItemBeacon(new cf.avicia.avomod2.utils.Coordinates(x, 0, z), "Totem: " + mobName, 0);
-        client.player.sendMessage(Text.literal("[AvoMod] ").formatted(Formatting.DARK_AQUA)
-                .append(Text.literal("Totem spot updated now that the area is loaded: ").formatted(Formatting.GRAY))
-                .append(Text.literal(x + ", " + z).formatted(Formatting.AQUA))
-                .append(Text.literal("  covers " + newPlan.covered().size() + " spawn spot" + (newPlan.covered().size() == 1 ? "" : "s")).formatted(Formatting.GRAY)), false);
+        client.player.displayClientMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
+                .append(Component.literal("Totem spot updated now that the area is loaded: ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(x + ", " + z).withStyle(ChatFormatting.AQUA))
+                .append(Component.literal("  covers " + newPlan.covered().size() + " spawn spot" + (newPlan.covered().size() == 1 ? "" : "s")).withStyle(ChatFormatting.GRAY)), false);
     }
 
     private static void clearWithMessage(String message) {
         cf.avicia.avomod2.utils.BeaconManager.clearItemBeacon(); // also clears this highlight
         clear();
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client.player != null) {
-            client.player.sendMessage(Text.literal("[AvoMod] ").formatted(Formatting.DARK_AQUA)
-                    .append(Text.literal(message).formatted(Formatting.GRAY)), false);
+            client.player.displayClientMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
+                    .append(Component.literal(message).withStyle(ChatFormatting.GRAY)), false);
         }
     }
 
@@ -203,10 +202,10 @@ public final class TotemHighlight {
 
     /** Called every frame (AFTER_ENTITIES, gizmos like the territory outline). */
     public static void render(WorldRenderContext ctx) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        ClientWorld world = client.world;
+        Minecraft client = Minecraft.getInstance();
+        ClientLevel world = client.level;
         if (plan == null || world == null || client.player == null) return;
-        SurfaceHeights.beginFrame(client.player.getBlockPos().getY());
+        SurfaceHeights.beginFrame(client.player.blockPosition().getY());
         double px = client.player.getX(), pz = client.player.getZ();
         if (Math.hypot(plan.x() - px, plan.z() - pz) > radius + DRAW_DISTANCE * 2) return;
 
@@ -215,9 +214,9 @@ public final class TotemHighlight {
         circle(world, plan.x(), plan.z(), radius, 128, RING_COLOR, 3, ref, 12);
         // Where to stand: a small cross and a post.
         double y = heightOr(heightAt(world, plan.x(), plan.z(), ref, 12), ref);
-        GizmoDrawing.line(new Vec3d(plan.x() - 1.5, y + 0.1, plan.z()), new Vec3d(plan.x() + 1.5, y + 0.1, plan.z()), RING_COLOR, 4);
-        GizmoDrawing.line(new Vec3d(plan.x(), y + 0.1, plan.z() - 1.5), new Vec3d(plan.x(), y + 0.1, plan.z() + 1.5), RING_COLOR, 4);
-        GizmoDrawing.line(new Vec3d(plan.x(), y, plan.z()), new Vec3d(plan.x(), y + 3, plan.z()), RING_COLOR, 4);
+        Gizmos.line(new Vec3(plan.x() - 1.5, y + 0.1, plan.z()), new Vec3(plan.x() + 1.5, y + 0.1, plan.z()), RING_COLOR, 4);
+        Gizmos.line(new Vec3(plan.x(), y + 0.1, plan.z() - 1.5), new Vec3(plan.x(), y + 0.1, plan.z() + 1.5), RING_COLOR, 4);
+        Gizmos.line(new Vec3(plan.x(), y, plan.z()), new Vec3(plan.x(), y + 3, plan.z()), RING_COLOR, 4);
 
         // Spawn spots of the mob: green inside the range, orange outside.
         for (TotemPlanner.Spot spot : allSpots) {
@@ -228,7 +227,7 @@ public final class TotemHighlight {
             double r = Math.max(1.5, spot.radius());
             circle(world, spot.x(), spot.z(), r, r > 8 ? 48 : 20, color, 2, level, 6);
             // A short post at the centre, where its label floats.
-            GizmoDrawing.line(new Vec3d(spot.x(), level, spot.z()), new Vec3d(spot.x(), level + 1.5, spot.z()), color, 3);
+            Gizmos.line(new Vec3(spot.x(), level, spot.z()), new Vec3(spot.x(), level + 1.5, spot.z()), color, 3);
         }
     }
 
@@ -237,28 +236,28 @@ public final class TotemHighlight {
      * drawn with the entities (submitting it afterwards is too late).
      */
     public static void renderLabel(WorldRenderContext ctx) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        ClientWorld world = client.world;
+        Minecraft client = Minecraft.getInstance();
+        ClientLevel world = client.level;
         if (plan == null || world == null || client.player == null) return;
         double px = client.player.getX(), pz = client.player.getZ();
         double ref = referenceLevel(world, client.player.getY());
         // Further away the item beacon (with its own name and distance) shows the way; the label would only overlap it.
         boolean showMain = Math.hypot(plan.x() - px, plan.z() - pz) <= LABEL_DISTANCE;
         int covered = plan.covered().size();
-        List<Text> lines = new java.util.ArrayList<>();
-        lines.add(Text.literal("Place Mob Totem here").formatted(Formatting.LIGHT_PURPLE));
+        List<Component> lines = new java.util.ArrayList<>();
+        lines.add(Component.literal("Place Mob Totem here").withStyle(ChatFormatting.LIGHT_PURPLE));
         java.util.Map<String, Integer> byMob = countByMob(plan.covered());
         if (byMob.size() > 1 || (byMob.size() == 1 && !byMob.containsKey(mobName))) {
             // Planned for an ingredient (several mobs): name the ingredient, then which mobs.
-            lines.add(Text.literal("Covers " + covered + " spawn spot" + (covered == 1 ? "" : "s") + " for " + mobName).formatted(Formatting.WHITE));
-            lines.add(Text.literal(byMob.entrySet().stream().limit(3).map(e -> e.getValue() + " " + e.getKey())
-                    .collect(java.util.stream.Collectors.joining(", "))).formatted(Formatting.GRAY));
+            lines.add(Component.literal("Covers " + covered + " spawn spot" + (covered == 1 ? "" : "s") + " for " + mobName).withStyle(ChatFormatting.WHITE));
+            lines.add(Component.literal(byMob.entrySet().stream().limit(3).map(e -> e.getValue() + " " + e.getKey())
+                    .collect(java.util.stream.Collectors.joining(", "))).withStyle(ChatFormatting.GRAY));
         } else {
-            lines.add(Text.literal("Covers " + covered + " " + mobName + " spawn spot" + (covered == 1 ? "" : "s")).formatted(Formatting.WHITE));
+            lines.add(Component.literal("Covers " + covered + " " + mobName + " spawn spot" + (covered == 1 ? "" : "s")).withStyle(ChatFormatting.WHITE));
         }
         if (covered < plan.considered()) {
-            lines.add(Text.literal(plan.considered() + (nearestMode ? " in this group" : " within 600m") + ", the rest are too far apart")
-                    .formatted(Formatting.GRAY));
+            lines.add(Component.literal(plan.considered() + (nearestMode ? " in this group" : " within 600m") + ", the rest are too far apart")
+                    .withStyle(ChatFormatting.GRAY));
         }
         if (showMain) label(ctx, plan.x(), heightOr(heightAt(world, plan.x(), plan.z(), ref, 12), ref) + 4, plan.z(), lines, true);
         // Name each nearby spawn spot, so it's clear what the green/orange circles are.
@@ -271,8 +270,8 @@ public final class TotemHighlight {
             String size = spot.radius() > 0 ? " · " + Math.round(spot.radius()) + " blocks" : "";
             String underground = !Double.isNaN(top) && level < top - 6 ? " · underground" : "";
             String tooFar = vertical ? (level > plan.level() ? " · too high" : " · too low") : "";
-            Text text = Text.literal((spot.mob() != null ? spot.mob() : mobName) + " spawn" + size + underground + tooFar)
-                    .formatted(in ? Formatting.GREEN : vertical ? Formatting.RED : Formatting.GOLD);
+            Component text = Component.literal((spot.mob() != null ? spot.mob() : mobName) + " spawn" + size + underground + tooFar)
+                    .withStyle(in ? ChatFormatting.GREEN : vertical ? ChatFormatting.RED : ChatFormatting.GOLD);
             label(ctx, spot.x(), level + 2, spot.z(), List.of(text), false);
         }
     }
@@ -282,7 +281,7 @@ public final class TotemHighlight {
      * there is one (the API is probably right, e.g. a cave floor), otherwise the surface (the API's height is often
      * wrong: the Muddy Zombie spot says y=16, its mobs spawn on the surface at ~55).
      */
-    public static double spotLevel(ClientWorld world, TotemPlanner.Spot spot) {
+    public static double spotLevel(ClientLevel world, TotemPlanner.Spot spot) {
         double level = countingLevel(world, spot);
         return Double.isNaN(level) ? SurfaceHeights.topSurfaceY(world, (int) Math.floor(spot.x()), (int) Math.floor(spot.z())) : level;
     }
@@ -292,7 +291,7 @@ public final class TotemHighlight {
      * surface when the API has no height. NaN when unknown: then the spot isn't ruled out vertically. Falling back to
      * the surface here was wrong in caves (the surface is the mountain above, so cave spots were wrongly excluded).
      */
-    static double countingLevel(ClientWorld world, TotemPlanner.Spot spot) {
+    static double countingLevel(ClientLevel world, TotemPlanner.Spot spot) {
         if (!Double.isNaN(spot.level())) return spot.level();
         int x = (int) Math.floor(spot.x()), z = (int) Math.floor(spot.z());
         if (Double.isNaN(spot.y())) return SurfaceHeights.topSurfaceY(world, x, z);
@@ -311,7 +310,7 @@ public final class TotemHighlight {
     }
 
     /** The level of the covered spawn spots (their median), so the ring is drawn where they are. */
-    private static double referenceLevel(ClientWorld world, double fallback) {
+    private static double referenceLevel(ClientLevel world, double fallback) {
         if (!Double.isNaN(plan.level())) return plan.level();
         List<Double> levels = new java.util.ArrayList<>();
         for (TotemPlanner.Spot spot : plan.covered()) {
@@ -326,7 +325,7 @@ public final class TotemHighlight {
     }
 
     /** The floor nearest the reference level, or the surface if there is none within reach. */
-    private static double heightAt(ClientWorld world, double x, double z, double ref, int reach) {
+    private static double heightAt(ClientLevel world, double x, double z, double ref, int reach) {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
         double floor = SurfaceHeights.floorNear(world, bx, bz, (int) Math.round(ref), reach);
         return Double.isNaN(floor) ? SurfaceHeights.topSurfaceY(world, bx, bz) : floor;
@@ -346,18 +345,18 @@ public final class TotemHighlight {
      * A circle that follows the terrain at the given level. Heights are smoothed so a single tree trunk, fence or
      * wall top doesn't make the line spike up, while real slopes and steps are still followed.
      */
-    public static void circle(ClientWorld world, double cx, double cz, double r, int segments, int color, float width, double ref, int reach) {
+    public static void circle(ClientLevel world, double cx, double cz, double r, int segments, int color, float width, double ref, int reach) {
         double[] heights = new double[segments];
         for (int i = 0; i < segments; i++) {
             double a = 2 * Math.PI * i / segments;
             heights[i] = heightAt(world, cx + Math.cos(a) * r, cz + Math.sin(a) * r, ref, reach);
         }
         double[] smooth = smoothRing(heights, ref);
-        Vec3d previous = null;
+        Vec3 previous = null;
         for (int i = 0; i <= segments; i++) {
             double a = 2 * Math.PI * i / segments;
-            Vec3d point = new Vec3d(cx + Math.cos(a) * r, smooth[i % segments] + 0.15, cz + Math.sin(a) * r);
-            if (previous != null) GizmoDrawing.line(previous, point, color, width);
+            Vec3 point = new Vec3(cx + Math.cos(a) * r, smooth[i % segments] + 0.15, cz + Math.sin(a) * r);
+            if (previous != null) Gizmos.line(previous, point, color, width);
             previous = point;
         }
     }
@@ -386,27 +385,27 @@ public final class TotemHighlight {
         return out;
     }
 
-    public static void label(WorldRenderContext ctx, double x, double y, double z, List<Text> lines, boolean grow) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        Camera camera = ctx.gameRenderer().getCamera();
+    public static void label(WorldRenderContext ctx, double x, double y, double z, List<Component> lines, boolean grow) {
+        Minecraft client = Minecraft.getInstance();
+        Camera camera = ctx.gameRenderer().getMainCamera();
         if (ctx.commandQueue() == null) return;
-        MatrixStack matrices = ctx.matrices();
-        Vec3d cam = camera.getCameraPos();
-        matrices.push();
+        PoseStack matrices = ctx.matrices();
+        Vec3 cam = camera.position();
+        matrices.pushPose();
         matrices.translate(x - cam.x, y - cam.y, z - cam.z);
-        matrices.multiply(camera.getRotation());
+        matrices.mulPose(camera.rotation());
         double distance = Math.hypot(x - cam.x, z - cam.z);
         // Same size as the beacon label; the main label grows with distance so it stays readable.
         float scale = (float) ((grow ? 0.05 : 0.035) * Math.max(1, distance / 12));
         matrices.scale(scale, -scale, scale);
-        TextRenderer textRenderer = client.textRenderer;
+        Font textRenderer = client.font;
         int fullBright = 0xF000F0, background = 0x40000000;
         float lineY = -10f * (lines.size() - 1);
-        for (Text line : lines) {
-            ctx.commandQueue().submitText(matrices, -textRenderer.getWidth(line) / 2f, lineY, line.asOrderedText(), false,
-                    TextRenderer.TextLayerType.SEE_THROUGH, fullBright, 0xFFFFFFFF, background, 0);
+        for (Component line : lines) {
+            ctx.commandQueue().submitText(matrices, -textRenderer.width(line) / 2f, lineY, line.getVisualOrderText(), false,
+                    Font.DisplayMode.SEE_THROUGH, fullBright, 0xFFFFFFFF, background, 0);
             lineY += 10f;
         }
-        matrices.pop();
+        matrices.popPose();
     }
 }

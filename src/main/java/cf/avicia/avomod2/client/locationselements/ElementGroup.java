@@ -2,12 +2,11 @@ package cf.avicia.avomod2.client.locationselements;
 
 import cf.avicia.avomod2.client.configs.locations.LocationsHandler;
 import cf.avicia.avomod2.client.configs.locations.LocationsGui;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-
 import java.util.HashMap;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 
 public class ElementGroup {
     private final List<Element> elementsList;
@@ -25,13 +24,13 @@ public class ElementGroup {
         updateAlignment();
     }
 
-    public void draw(DrawContext drawContext) {
+    public void draw(GuiGraphics drawContext) {
         if (!LocationsGui.isOpen()) {
             elementsList.forEach(e -> e.draw(drawContext));
         }
     }
 
-    public void drawGuiElement(DrawContext drawContext) {
+    public void drawGuiElement(GuiGraphics drawContext) {
         elementsList.forEach(e -> e.draw(drawContext));
     }
 
@@ -69,8 +68,8 @@ public class ElementGroup {
         HashMap<String, Float> elementEdges = getMaxAndMinEdges();
         float minLeftEdge = elementEdges.get("minLeftEdge");
         float maxRightEdge = elementEdges.get("maxRightEdge");
-        float screenWidth = MinecraftClient.getInstance().getWindow().getScaledWidth() / scale;
-        TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+        float screenWidth = Minecraft.getInstance().getWindow().getGuiScaledWidth() / scale;
+        Font textRenderer = Minecraft.getInstance().font;
 
         if (leftAlign && minLeftEdge + (maxRightEdge - minLeftEdge) / 2 > screenWidth / 2) {
             leftAlign = false;
@@ -79,7 +78,7 @@ public class ElementGroup {
                 if (element instanceof RectangleElement) {
                     element.setX(maxRightEdge - ((RectangleElement) element).getWidth());
                 } else if (element instanceof TextElement) {
-                    element.setX(maxRightEdge - textRenderer.getWidth(((TextElement) element).getText()) - 2);
+                    element.setX(maxRightEdge - textRenderer.width(((TextElement) element).getText()) - 2);
                 }
             });
         } else if (!leftAlign && minLeftEdge + (maxRightEdge - minLeftEdge) / 2 < screenWidth / 2) {
@@ -117,8 +116,8 @@ public class ElementGroup {
         float maxRightEdge = elementEdges.get("maxRightEdge");
         float minTopEdge = elementEdges.get("minTopEdge");
 
-        float screenWidth = MinecraftClient.getInstance().getWindow().getScaledWidth() / scale;
-        float screenHeight = MinecraftClient.getInstance().getWindow().getScaledHeight() / scale;
+        float screenWidth = Minecraft.getInstance().getWindow().getGuiScaledWidth() / scale;
+        float screenHeight = Minecraft.getInstance().getWindow().getGuiScaledHeight() / scale;
         float xProp = ((int) minLeftEdge) / screenWidth;
         float yProp = ((int) minTopEdge) / screenHeight;
 

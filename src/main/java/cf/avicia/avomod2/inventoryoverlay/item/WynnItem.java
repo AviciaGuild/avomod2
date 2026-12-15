@@ -1,11 +1,10 @@
 package cf.avicia.avomod2.inventoryoverlay.item;
 
 import cf.avicia.avomod2.inventoryoverlay.util.InventoryOverlayUtils;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-
 import java.util.*;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 public class WynnItem {
     public String name;
@@ -44,21 +43,21 @@ public class WynnItem {
     public List<DroppedBy> droppedBy;
     public String dropRestriction;
 
-    private Formatting getNameFormatting() {
-        final Map<String, Formatting> gearTierMap = Map.of(
-                "normal", Formatting.WHITE,
-                "unique", Formatting.YELLOW,
-                "rare", Formatting.LIGHT_PURPLE,
-                "set", Formatting.GREEN,
-                "legendary", Formatting.AQUA,
-                "fabled", Formatting.RED,
-                "mythic", Formatting.DARK_PURPLE,
-                "crafted", Formatting.DARK_AQUA
+    private ChatFormatting getNameFormatting() {
+        final Map<String, ChatFormatting> gearTierMap = Map.of(
+                "normal", ChatFormatting.WHITE,
+                "unique", ChatFormatting.YELLOW,
+                "rare", ChatFormatting.LIGHT_PURPLE,
+                "set", ChatFormatting.GREEN,
+                "legendary", ChatFormatting.AQUA,
+                "fabled", ChatFormatting.RED,
+                "mythic", ChatFormatting.DARK_PURPLE,
+                "crafted", ChatFormatting.DARK_AQUA
         );
         if (this.type != null && this.type.equals("ingredient")) {
-            return Formatting.GRAY;
+            return ChatFormatting.GRAY;
         }
-        return this.tier != null ? gearTierMap.getOrDefault(this.tier, Formatting.WHITE) : Formatting.WHITE;
+        return this.tier != null ? gearTierMap.getOrDefault(this.tier, ChatFormatting.WHITE) : ChatFormatting.WHITE;
     }
 
     public int getRarityValue() {
@@ -131,30 +130,30 @@ public class WynnItem {
 
     public int getBackgroundColor() {
         if (this.type != null && !this.type.equals("ingredient") && !this.type.equals("material")) {
-            return getNameFormatting().getColorValue();
+            return getNameFormatting().getColor();
         }
         if (tier == null) {
-            return Formatting.GRAY.getColorValue();
+            return ChatFormatting.GRAY.getColor();
         }
         switch (tier) {
             case "TIER_1" -> {
-                return Formatting.WHITE.getColorValue();
+                return ChatFormatting.WHITE.getColor();
             }
             case "TIER_2" -> {
-                return Formatting.YELLOW.getColorValue();
+                return ChatFormatting.YELLOW.getColor();
             }
             case "TIER_3" -> {
-                return Formatting.GOLD.getColorValue();
+                return ChatFormatting.GOLD.getColor();
             }
             default -> {
-                return Formatting.GRAY.getColorValue();
+                return ChatFormatting.GRAY.getColor();
             }
         }
     }
 
-    private Text getTierText() {
+    private Component getTierText() {
         if (tier == null) {
-            return Text.of("");
+            return Component.nullToEmpty("");
         }
         final Map<String, String> ingredientTierMap = Map.of(
                 "TIER_0", " §7[§8✫✫✫§7]",
@@ -168,10 +167,10 @@ public class WynnItem {
                 "TIER_3", " §6[§e✫✫✫§6]"
         );
         Map<String, String> tierMap = (this.type != null && this.type.equals("material")) ? materialTierMap : ingredientTierMap;
-        return Text.of(tierMap.getOrDefault(tier, ""));
+        return Component.nullToEmpty(tierMap.getOrDefault(tier, ""));
     }
 
-    public Text getFormattedDisplayName(String name) {
+    public Component getFormattedDisplayName(String name) {
         if (name == null) {
             name = "";
         }
@@ -182,7 +181,7 @@ public class WynnItem {
                 // If replace fails for any reason, just use the original name
             }
         }
-        MutableText nameText = Text.literal(name);
+        MutableComponent nameText = Component.literal(name);
         nameText.setStyle(nameText.getStyle().withColor(this.getNameFormatting()).withItalic(false));
 
         nameText.append(getTierText());
@@ -347,32 +346,32 @@ public class WynnItem {
         return false;
     }
 
-    private void addRequirementLine(List<Text> result, Integer requirement, String label) {
+    private void addRequirementLine(List<Component> result, Integer requirement, String label) {
         if (requirement != null && requirement != 0) {
             String prefix = requirement < 0 ? "§a" : "§c+";
-            result.add(Text.of(prefix + requirement + " " + label));
+            result.add(Component.nullToEmpty(prefix + requirement + " " + label));
         }
     }
 
 
-    public List<Text> getLore() {
-        List<Text> result = new ArrayList<>();
+    public List<Component> getLore() {
+        List<Component> result = new ArrayList<>();
         if (this.type != null) {
             if (this.type.equals("ingredient")) {
-                result.add(Text.of("§8Crafting Ingredient"));
+                result.add(Component.nullToEmpty("§8Crafting Ingredient"));
             }
             if (this.type.equals("material")) {
-                result.add(Text.of("§7Crafting Material"));
+                result.add(Component.nullToEmpty("§7Crafting Material"));
             }
             if (this.type.equals("charm")) {
-                result.add(Text.of("§8Active while on inventory"));
+                result.add(Component.nullToEmpty("§8Active while on inventory"));
             }
         }
         if (this.attackSpeed != null) {
-            result.add(Text.of("§7" + InventoryOverlayUtils.snakeToUpperCamelCaseWithSpaces(this.attackSpeed) + " Attack Speed"));
+            result.add(Component.nullToEmpty("§7" + InventoryOverlayUtils.snakeToUpperCamelCaseWithSpaces(this.attackSpeed) + " Attack Speed"));
         }
         if (base != null && !this.type.equals("charm")) {
-            result.add(Text.empty());
+            result.add(Component.empty());
             List<String> baseStatOrder = List.of("baseHealth", "baseEarthDefence", "baseThunderDefence", "baseWaterDefence", "baseFireDefence", "baseAirDefence", "baseDamage", "baseEarthDamage", "baseThunderDamage", "baseWaterDamage", "baseFireDamage", "baseAirDamage");
             for (String baseStatName : baseStatOrder) {
                 if (!base.containsKey(baseStatName)) {
@@ -413,50 +412,50 @@ public class WynnItem {
                         statName = statName.replace("Air", "Air§7");
                     }
                     String statValue = value.isRaw() ? String.valueOf(value.raw) : value.min + "-" + value.max;
-                    result.add(Text.of(statPrefix + InventoryOverlayUtils.toUpperCamelCaseWithSpaces(statName) + ": " + statValue + statSuffix));
+                    result.add(Component.nullToEmpty(statPrefix + InventoryOverlayUtils.toUpperCamelCaseWithSpaces(statName) + ": " + statValue + statSuffix));
                 } catch (Exception e) {
                     // Skip this stat if there's an error
                 }
             }
         }
         if (averageDps != null) {
-            result.add(Text.of("   §8Average DPS: §7" + averageDps));
+            result.add(Component.nullToEmpty("   §8Average DPS: §7" + averageDps));
         }
         if (!type.equals("material") && !type.equals("ingredient") && !type.equals("tool")) {
-            result.add(Text.empty());
+            result.add(Component.empty());
             if (requirements != null) {
                 if (requirements.classRequirement != null) {
-                    result.add(Text.of("§c✖ §7Class Req: " + InventoryOverlayUtils.toUpperCamelCaseWithSpaces(requirements.classRequirement)));
+                    result.add(Component.nullToEmpty("§c✖ §7Class Req: " + InventoryOverlayUtils.toUpperCamelCaseWithSpaces(requirements.classRequirement)));
                 }
                 if (requirements.level > 0) {
-                    result.add(Text.of("§c✖ §7Combat Lv. Min: " + requirements.level));
+                    result.add(Component.nullToEmpty("§c✖ §7Combat Lv. Min: " + requirements.level));
                 }
                 if (requirements.strength > 0) {
-                    result.add(Text.of("§c✖ §7Strength Min: " + requirements.strength));
+                    result.add(Component.nullToEmpty("§c✖ §7Strength Min: " + requirements.strength));
                 }
                 if (requirements.dexterity > 0) {
-                    result.add(Text.of("§c✖ §7Dexterity Min: " + requirements.dexterity));
+                    result.add(Component.nullToEmpty("§c✖ §7Dexterity Min: " + requirements.dexterity));
                 }
                 if (requirements.intelligence > 0) {
-                    result.add(Text.of("§c✖ §7Intelligence Min: " + requirements.intelligence));
+                    result.add(Component.nullToEmpty("§c✖ §7Intelligence Min: " + requirements.intelligence));
                 }
                 if (requirements.defence > 0) {
-                    result.add(Text.of("§c✖ §7Defence Min: " + requirements.defence));
+                    result.add(Component.nullToEmpty("§c✖ §7Defence Min: " + requirements.defence));
                 }
                 if (requirements.agility > 0) {
-                    result.add(Text.of("§c✖ §7Agility Min: " + requirements.agility));
+                    result.add(Component.nullToEmpty("§c✖ §7Agility Min: " + requirements.agility));
                 }
             }
         }
 
         if (identifications != null) {
-            result.add(Text.empty());
+            result.add(Component.empty());
             List<String> rawSkillPoints = List.of("rawStrength", "rawDexterity", "rawIntelligence", "rawDefence", "rawAgility");
             Set<String> iteratedKeys = new HashSet<>();
 
             for (String key : rawSkillPoints) {
                 if (identifications.containsKey(key)) {
-                    result.add(Text.of(identifications.get(key).getFormattedStatString()));
+                    result.add(Component.nullToEmpty(identifications.get(key).getFormattedStatString()));
                     iteratedKeys.add(key);
                 }
             }
@@ -465,7 +464,7 @@ public class WynnItem {
                 if (iteratedKeys.contains(identification.getKey())) {
                     continue;
                 }
-                result.add(Text.of(identification.getValue().getFormattedStatString()));
+                result.add(Component.nullToEmpty(identification.getValue().getFormattedStatString()));
             }
         }
 
@@ -474,89 +473,89 @@ public class WynnItem {
                 String majorIdDesc = "§b" + mid.getValue().replaceAll("<[^>]*>", "").replace(":", ":§3");
                 List<String> lengthLimitedStrings = InventoryOverlayUtils.splitStringByLength(majorIdDesc, 40);
                 for (String line : lengthLimitedStrings) {
-                    result.add(Text.of("§3" + line));
+                    result.add(Component.nullToEmpty("§3" + line));
                 }
             }
         }
 
         if (type.equals("charm") && base != null) {
-            result.add(Text.empty());
+            result.add(Component.empty());
 
             if (base.containsKey("leveledLootBonus")) {
                 Identification stat = base.get("leveledLootBonus");
-                result.add(Text.of("§a+" + stat.min + " §2to §a" + stat.max + "% §7Loot from Lv. ? - ? content"));
+                result.add(Component.nullToEmpty("§a+" + stat.min + " §2to §a" + stat.max + "% §7Loot from Lv. ? - ? content"));
             }
             if (base.containsKey("leveledXpBonus")) {
                 Identification stat = base.get("leveledXpBonus");
-                result.add(Text.of("§a+" + stat.min + " §2to §a" + stat.max + "% §7XP from Lv. ? - ? content"));
+                result.add(Component.nullToEmpty("§a+" + stat.min + " §2to §a" + stat.max + "% §7XP from Lv. ? - ? content"));
             }
             if (base.containsKey("damageFromMobs")) {
                 Identification stat = base.get("damageFromMobs");
-                result.add(Text.of("§c+" + stat.min + " §4to §c" + stat.max + "% §7Damage taken from mobs"));
+                result.add(Component.nullToEmpty("§c+" + stat.min + " §4to §c" + stat.max + "% §7Damage taken from mobs"));
             }
         }
 
         if (tier != null && !type.equals("ingredient")) {
-            result.add(Text.empty());
+            result.add(Component.empty());
             if (powderSlots != null) {
-                result.add(Text.of("§7[0/" + powderSlots + "] Powder Slots"));
+                result.add(Component.nullToEmpty("§7[0/" + powderSlots + "] Powder Slots"));
             }
-            result.add(Text.of(getNameFormatting() + InventoryOverlayUtils.toUpperCamelCaseWithSpaces(tier) + " " + InventoryOverlayUtils.toUpperCamelCaseWithSpaces(getItemTypeString())));
+            result.add(Component.nullToEmpty(getNameFormatting() + InventoryOverlayUtils.toUpperCamelCaseWithSpaces(tier) + " " + InventoryOverlayUtils.toUpperCamelCaseWithSpaces(getItemTypeString())));
         }
         if (type.equals("ingredient")) {
             if (isEffectivenessIngredient()) {
-                result.add(Text.empty());
+                result.add(Component.empty());
                 if (ingredientPositionModifiers != null) {
                     if ((ingredientPositionModifiers.left != null ? ingredientPositionModifiers.left : 0) != 0) {
                         int val = ingredientPositionModifiers.left;
-                        result.add(Text.of((val < 0 ? "§c" : "§a+") + val + "% §7Ingredient Effectiveness"));
-                        result.add(Text.of("§7(To ingredients to the left of this one)"));
+                        result.add(Component.nullToEmpty((val < 0 ? "§c" : "§a+") + val + "% §7Ingredient Effectiveness"));
+                        result.add(Component.nullToEmpty("§7(To ingredients to the left of this one)"));
                     }
                     if ((ingredientPositionModifiers.right != null ? ingredientPositionModifiers.right : 0) != 0) {
                         int val = ingredientPositionModifiers.right;
-                        result.add(Text.of((val < 0 ? "§c" : "§a+") + val + "% §7Ingredient Effectiveness"));
-                        result.add(Text.of("§7(To ingredients to the right of this one)"));
+                        result.add(Component.nullToEmpty((val < 0 ? "§c" : "§a+") + val + "% §7Ingredient Effectiveness"));
+                        result.add(Component.nullToEmpty("§7(To ingredients to the right of this one)"));
                     }
                     if ((ingredientPositionModifiers.above != null ? ingredientPositionModifiers.above : 0) != 0) {
                         int val = ingredientPositionModifiers.above;
-                        result.add(Text.of((val < 0 ? "§c" : "§a+") + val + "% §7Ingredient Effectiveness"));
-                        result.add(Text.of("§7(To ingredients above this one)"));
+                        result.add(Component.nullToEmpty((val < 0 ? "§c" : "§a+") + val + "% §7Ingredient Effectiveness"));
+                        result.add(Component.nullToEmpty("§7(To ingredients above this one)"));
                     }
                     if ((ingredientPositionModifiers.under != null ? ingredientPositionModifiers.under : 0) != 0) {
                         int val = ingredientPositionModifiers.under;
-                        result.add(Text.of((val < 0 ? "§c" : "§a+") + val + "% §7Ingredient Effectiveness"));
-                        result.add(Text.of("§7(To ingredients below this one)"));
+                        result.add(Component.nullToEmpty((val < 0 ? "§c" : "§a+") + val + "% §7Ingredient Effectiveness"));
+                        result.add(Component.nullToEmpty("§7(To ingredients below this one)"));
                     }
                     if ((ingredientPositionModifiers.touching != null ? ingredientPositionModifiers.touching : 0) != 0) {
                         int val = ingredientPositionModifiers.touching;
-                        result.add(Text.of((val < 0 ? "§c" : "§a+") + val + "% §7Ingredient Effectiveness"));
-                        result.add(Text.of("§7(To ingredients touching this one)"));
+                        result.add(Component.nullToEmpty((val < 0 ? "§c" : "§a+") + val + "% §7Ingredient Effectiveness"));
+                        result.add(Component.nullToEmpty("§7(To ingredients touching this one)"));
                     }
                     if ((ingredientPositionModifiers.notTouching != null ? ingredientPositionModifiers.notTouching : 0) != 0) {
                         int val = ingredientPositionModifiers.notTouching;
-                        result.add(Text.of((val < 0 ? "§c" : "§a+") + val + "% §7Ingredient Effectiveness"));
-                        result.add(Text.of("§7(To ingredients not touching this one)"));
+                        result.add(Component.nullToEmpty((val < 0 ? "§c" : "§a+") + val + "% §7Ingredient Effectiveness"));
+                        result.add(Component.nullToEmpty("§7(To ingredients not touching this one)"));
                     }
                 }
             }
-            result.add(Text.empty());
+            result.add(Component.empty());
             if (consumableOnlyIDs != null && itemOnlyIDs != null) {
                 boolean hasDuration = consumableOnlyIDs.duration != null && consumableOnlyIDs.duration != 0;
                 boolean hasDurability = itemOnlyIDs.durabilityModifier != null && itemOnlyIDs.durabilityModifier != 0;
                 if (hasDuration && hasDurability) {
                     String durationPrefix = consumableOnlyIDs.duration < 0 ? "§c" : "§a+";
                     String durabilityPrefix = itemOnlyIDs.durabilityModifier < 0 ? "§c" : "§a+";
-                    result.add(Text.of(durabilityPrefix + (itemOnlyIDs.durabilityModifier / 1000) + " Durability §7or " + durationPrefix + consumableOnlyIDs.duration + "s Duration"));
+                    result.add(Component.nullToEmpty(durabilityPrefix + (itemOnlyIDs.durabilityModifier / 1000) + " Durability §7or " + durationPrefix + consumableOnlyIDs.duration + "s Duration"));
                 } else if (hasDuration) {
                     String durationPrefix = consumableOnlyIDs.duration < 0 ? "§c" : "§a+";
-                    result.add(Text.of(durationPrefix + consumableOnlyIDs.duration + "s Duration"));
+                    result.add(Component.nullToEmpty(durationPrefix + consumableOnlyIDs.duration + "s Duration"));
                 } else if (hasDurability) {
                     String durabilityPrefix = itemOnlyIDs.durabilityModifier < 0 ? "§c" : "§a+";
-                    result.add(Text.of(durabilityPrefix + (itemOnlyIDs.durabilityModifier / 1000) + " Durability"));
+                    result.add(Component.nullToEmpty(durabilityPrefix + (itemOnlyIDs.durabilityModifier / 1000) + " Durability"));
                 }
                 if (consumableOnlyIDs.charges != null && consumableOnlyIDs.charges != 0) {
                     String chargesPrefix = consumableOnlyIDs.charges < 0 ? "§c" : "§a+";
-                    result.add(Text.of(chargesPrefix + consumableOnlyIDs.charges + " Charge" + (consumableOnlyIDs.charges > 1 ? "s" : "")));
+                    result.add(Component.nullToEmpty(chargesPrefix + consumableOnlyIDs.charges + " Charge" + (consumableOnlyIDs.charges > 1 ? "s" : "")));
                 }
                 addRequirementLine(result, itemOnlyIDs.strengthRequirement, "Strength Min.");
                 addRequirementLine(result, itemOnlyIDs.dexterityRequirement, "Dexterity Min.");
@@ -565,29 +564,29 @@ public class WynnItem {
                 addRequirementLine(result, itemOnlyIDs.agilityRequirement, "Agility Min.");
             }
             if (requirements != null && requirements.level > 0) {
-                result.add(Text.empty());
-                result.add(Text.of("§c✖ §7Crafting Lv. Min: " + requirements.level));
+                result.add(Component.empty());
+                result.add(Component.nullToEmpty("§c✖ §7Crafting Lv. Min: " + requirements.level));
             }
             if (requirements != null && requirements.skills != null && !requirements.skills.isEmpty()) {
                 for (String skill : requirements.skills) {
-                    result.add(Text.of("   §8✖ §f" + InventoryOverlayUtils.getProfessionIcon(skill) + " §7" + InventoryOverlayUtils.toUpperCamelCaseWithSpaces(skill)));
+                    result.add(Component.nullToEmpty("   §8✖ §f" + InventoryOverlayUtils.getProfessionIcon(skill) + " §7" + InventoryOverlayUtils.toUpperCamelCaseWithSpaces(skill)));
                 }
             }
         }
         if (type.equals("material")) {
             if (requirements != null && requirements.level > 0) {
-                result.add(Text.empty());
-                result.add(Text.of("§c✖ §7" + getProfessionLabel() + " Lv. Min: " + requirements.level));
+                result.add(Component.empty());
+                result.add(Component.nullToEmpty("§c✖ §7" + getProfessionLabel() + " Lv. Min: " + requirements.level));
             }
         }
         if (type.equals("tool")) {
-            result.add(Text.empty());
-            result.add(Text.of("§6Gathering Speed: " + (gatheringSpeed != null ? gatheringSpeed : "?")));
-            result.add(Text.empty());
-            result.add(Text.of("§c✖ §7" + getProfessionLabel() + " Lv. Min: " + (requirements != null ? requirements.level : "?")));
+            result.add(Component.empty());
+            result.add(Component.nullToEmpty("§6Gathering Speed: " + (gatheringSpeed != null ? gatheringSpeed : "?")));
+            result.add(Component.empty());
+            result.add(Component.nullToEmpty("§c✖ §7" + getProfessionLabel() + " Lv. Min: " + (requirements != null ? requirements.level : "?")));
         }
         if (restrictions != null) {
-            result.add(Text.of("§c" + InventoryOverlayUtils.toUpperCamelCaseWithSpaces(restrictions.replace(" item", "Item"))));
+            result.add(Component.nullToEmpty("§c" + InventoryOverlayUtils.toUpperCamelCaseWithSpaces(restrictions.replace(" item", "Item"))));
         }
         return result;
     }

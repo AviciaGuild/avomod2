@@ -5,7 +5,7 @@ import com.mojang.brigadier.tree.LiteralCommandNode;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 public class CommandInitializer {
     private static LiteralCommandNode<FabricClientCommandSource> avomodCommand = null;
@@ -37,7 +37,7 @@ public class CommandInitializer {
                             .then(TotemCommand.command("totem"))
                             .then(SpotsCommand.command("spots"))
                             .executes(context -> {
-                                context.getSource().sendFeedback(Text.literal("Command for AvoMod2"));
+                                context.getSource().sendFeedback(Component.literal("Command for AvoMod2"));
                                 return 0;
                             })
             );
@@ -46,7 +46,7 @@ public class CommandInitializer {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             dispatcher.register(
                     ClientCommandManager.literal("am").redirect(avomodCommand).executes(context -> {
-                        context.getSource().sendFeedback(Text.literal("Command for AvoMod2"));
+                        context.getSource().sendFeedback(Component.literal("Command for AvoMod2"));
                         return 0;
                     })
             );

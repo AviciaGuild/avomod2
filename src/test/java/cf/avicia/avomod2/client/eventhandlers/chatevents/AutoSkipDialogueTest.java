@@ -8,10 +8,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
-import net.minecraft.text.Text;
-import net.minecraft.text.TextCodecs;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -34,8 +34,8 @@ class AutoSkipDialogueTest {
 
     @BeforeAll
     static void load() throws Exception {
-        SharedConstants.createGameVersion();
-        Bootstrap.initialize();
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
         try (BufferedReader r = new BufferedReader(new InputStreamReader(Objects.requireNonNull(
                 AutoSkipDialogueTest.class.getResourceAsStream("/dialogue/wynncraft-dialogue-2026-12.jsonl")), StandardCharsets.UTF_8))) {
             String line;
@@ -46,8 +46,8 @@ class AutoSkipDialogueTest {
         }
     }
 
-    private static Text text(JsonElement json) {
-        return TextCodecs.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
+    private static Component text(JsonElement json) {
+        return ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
     }
 
     private static Dialogue dialogue(String name) {

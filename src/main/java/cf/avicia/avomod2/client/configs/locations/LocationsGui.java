@@ -8,12 +8,11 @@ import cf.avicia.avomod2.client.locationselements.ElementGroup;
 import cf.avicia.avomod2.client.renderer.TerritoryOutlineRenderer;
 import cf.avicia.avomod2.inventoryoverlay.gui.RegularButtonWidget;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.Drawable;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
-
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -24,7 +23,7 @@ public class LocationsGui extends Screen {
 
 
     public LocationsGui() {
-        super(Text.of("AvoMod Locations"));
+        super(Component.nullToEmpty("AvoMod Locations"));
 
     }
 
@@ -47,23 +46,23 @@ public class LocationsGui extends Screen {
                 cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.getElementsToDraw("§fNext: §bScared Eye §7· §e230m §f↗")
         );
         Screens.getButtons(this).add(new ResetLocationsButton( this.width / 2 - 50, this.height - 30, 100, 20, "Reset to Defaults", this));
-        Screens.getButtons(this).add(new RegularButtonWidget(10, 10, 50, 20, Text.of("Configs"), button -> AvoMod2Client.screenToRender = new ConfigsGui()));
+        Screens.getButtons(this).add(new RegularButtonWidget(10, 10, 50, 20, Component.nullToEmpty("Configs"), button -> AvoMod2Client.screenToRender = new ConfigsGui()));
         isOpen = true;
     }
 
     @Override
-    public void render(DrawContext drawContext, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
 //        // Makes blur
 //        this.renderBackground(drawContext, mouseX, mouseY, delta);
-        drawContext.getMatrices().pushMatrix();
-        drawContext.getMatrices().scale(2.0F, 2.0F, drawContext.getMatrices());
-        drawContext.drawCenteredTextWithShadow(textRenderer, "AvoMod Locations", this.width / 4, 10, 0x1B33CF);
-        drawContext.getMatrices().popMatrix();
+        drawContext.pose().pushMatrix();
+        drawContext.pose().scale(2.0F, 2.0F, drawContext.pose());
+        drawContext.drawCenteredString(font, "AvoMod Locations", this.width / 4, 10, 0x1B33CF);
+        drawContext.pose().popMatrix();
 
         if (items != null) {
             items.forEach(eg -> eg.drawGuiElement(drawContext));
         }
-        for (Drawable drawable : this.drawables) {
+        for (Renderable drawable : this.renderables) {
             drawable.render(drawContext, mouseX, mouseY, delta);
         }
     }
@@ -75,7 +74,7 @@ public class LocationsGui extends Screen {
 
 
     @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         items.forEach(e -> e.pickup((int) click.x(), (int) click.y()));
 
         return super.mouseClicked(click, doubled);
@@ -83,25 +82,25 @@ public class LocationsGui extends Screen {
 
 
     @Override
-    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+    public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
         items.forEach(e -> e.move((int) click.x(), (int) click.y()));
 
         return super.mouseDragged(click, offsetX, offsetY);
     }
 
     @Override
-    public boolean mouseReleased(Click click) {
+    public boolean mouseReleased(MouseButtonEvent click) {
         items.forEach(e -> e.release((int) click.x(), (int) click.y()));
 
         return super.mouseReleased(click);
     }
 
     @Override
-    public void close() {
+    public void onClose() {
         if (items != null) {
             items.forEach(ElementGroup::save);
         }
         isOpen = false;
-        super.close();
+        super.onClose();
     }
 }

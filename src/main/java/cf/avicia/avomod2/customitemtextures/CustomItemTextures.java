@@ -4,40 +4,39 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.registry.Registries;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 
 
 public class CustomItemTextures {
-    private static boolean isFood(ItemStack itemStack, List<Text> loreLines) {
+    private static boolean isFood(ItemStack itemStack, List<Component> loreLines) {
         String foodString = "\uE035\uDAFF\uDFFF\uE03E\uDAFF\uDFFF\uE03E\uDAFF\uDFFF\uE033\uDAFF\uDFFF\uE062\uDAFF\uDFE6\uE005\uE00E\uE00E\uE003\uDB00\uDC02";
         return loreLines.stream().anyMatch(lineText -> lineText.getString().contains(foodString));
     }
 
-    private static boolean isScroll(ItemStack itemStack, List<Text> loreLines) {
+    private static boolean isScroll(ItemStack itemStack, List<Component> loreLines) {
         String scrollString = "\uE042\uDAFF\uDFFF\uE032\uDAFF\uDFFF\uE041\uDAFF\uDFFF\uE03E\uDAFF\uDFFF\uE03B\uDAFF\uDFFF\uE03B\uDAFF\uDFFF\uE062\uDAFF\uDFDA\uE012\uE002\uE011\uE00E\uE00B\uE00B\uDB00\uDC02";
         return loreLines.stream().anyMatch(lineText -> lineText.getString().contains(scrollString));
     }
-    private static boolean isPotion(ItemStack itemStack, List<Text> loreLines) {
+    private static boolean isPotion(ItemStack itemStack, List<Component> loreLines) {
         String potionString = "\uE03F\uDAFF\uDFFF\uE03E\uDAFF\uDFFF\uE043\uDAFF\uDFFF\uE038\uDAFF\uDFFF\uE03E\uDAFF\uDFFF\uE03D\uDAFF\uDFFF\uE062\uDAFF\uDFDC\uE00F\uE00E\uE013\uE008\uE00E\uE00D\uDB00\uDC02";
         return loreLines.stream().anyMatch(lineText -> lineText.getString().contains(potionString)) ||
                 // "Lutho" potions
-                (itemStack.isOf(Registries.ITEM.get(Identifier.of("minecraft:potion"))) && loreLines.stream()
+                (itemStack.is(BuiltInRegistries.ITEM.getValue(Identifier.parse("minecraft:potion"))) && loreLines.stream()
                 .filter(lineText -> lineText.getString().contains("Effect:")).limit(3).count() == 3);
     }
 
-    private static boolean isOfType(ItemStack itemStack, List<Text> loreLines, String type) {
+    private static boolean isOfType(ItemStack itemStack, List<Component> loreLines, String type) {
         return switch (type.toLowerCase()) {
             case "food" -> isFood(itemStack, loreLines);
             case "scroll" -> isScroll(itemStack, loreLines);
@@ -47,14 +46,14 @@ public class CustomItemTextures {
     }
 
     private static boolean hasCustomTextureApplied(ItemStack itemStack) {
-        Identifier itemModel = itemStack.get(DataComponentTypes.ITEM_MODEL);
+        Identifier itemModel = itemStack.get(DataComponents.ITEM_MODEL);
         return itemModel != null && itemModel.getNamespace().equals("avomod2");
     }
 
     private static boolean isEligible(ItemStack itemStack) {
         // This method is used to reduce lag, couldn't think of a neat solution
-        Identifier itemModel = itemStack.get(DataComponentTypes.ITEM_MODEL);
-        return !hasCustomTextureApplied(itemStack) && (itemModel != null && (itemModel.getPath().equals("diamond_axe") || itemModel.getPath().equals("potion")) || itemStack.isOf(Registries.ITEM.get(Identifier.of("minecraft:splash_potion"))));
+        Identifier itemModel = itemStack.get(DataComponents.ITEM_MODEL);
+        return !hasCustomTextureApplied(itemStack) && (itemModel != null && (itemModel.getPath().equals("diamond_axe") || itemModel.getPath().equals("potion")) || itemStack.is(BuiltInRegistries.ITEM.getValue(Identifier.parse("minecraft:splash_potion"))));
     }
 
     /**
@@ -67,15 +66,15 @@ public class CustomItemTextures {
 
     public static void applyCustomTexture(ItemStack itemStack) {
         if (!ConfigsHandler.getConfigBoolean("customTexturesCraftedConsumables")) return;
-        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        LocalPlayer player = Minecraft.getInstance().player;
         if (player != null) {
             if (itemStack.isEmpty() || !isEligible(itemStack) || !examined.add(itemStack)) return;
-            String itemName = itemStack.getName().getString();
-            List<Text> loreLines = itemStack.getTooltip(Item.TooltipContext.DEFAULT, player, TooltipType.ADVANCED);
+            String itemName = itemStack.getHoverName().getString();
+            List<Component> loreLines = itemStack.getTooltipLines(Item.TooltipContext.EMPTY, player, TooltipFlag.ADVANCED);
             for (CustomItem customItem : CustomItemData.customItems) {
                 if (isOfType(itemStack, loreLines, customItem.type())) {
                     if (doesLoreContainRegexes(customItem.lores(), loreLines) && doesNameMatchRegexes(customItem.names(), itemName)) {
-                        itemStack.set(DataComponentTypes.ITEM_MODEL, Identifier.of("avomod2:" + customItem.texture()));
+                        itemStack.set(DataComponents.ITEM_MODEL, Identifier.parse("avomod2:" + customItem.texture()));
                         break;
                     }
                 }
@@ -83,7 +82,7 @@ public class CustomItemTextures {
         }
     }
 
-    private static boolean doesLoreContainRegexes(List<String> regexes, List<Text> loreLines) {
+    private static boolean doesLoreContainRegexes(List<String> regexes, List<Component> loreLines) {
         // Check if the current line matches the regex
         return regexes.stream().allMatch(regex ->
                 loreLines.stream().anyMatch(lineText -> {

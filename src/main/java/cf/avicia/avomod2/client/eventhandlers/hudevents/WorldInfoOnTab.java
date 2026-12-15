@@ -8,13 +8,12 @@ import cf.avicia.avomod2.client.locationselements.ElementGroup;
 import cf.avicia.avomod2.client.locationselements.RectangleElement;
 import cf.avicia.avomod2.client.locationselements.TextElement;
 import cf.avicia.avomod2.webrequests.aviciaapi.UpTimes;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 
 public class WorldInfoOnTab {
 
@@ -37,22 +36,22 @@ public class WorldInfoOnTab {
         }
     }
 
-    public static void render(DrawContext drawContext) {
+    public static void render(GuiGraphics drawContext) {
         if (!ConfigsHandler.getConfigBoolean("worldInfoOnTab") || ConfigsHandler.getConfigBoolean("disableAll")) return;
-        if (upTimes != null && MinecraftClient.getInstance().options.playerListKey.isPressed()) {
+        if (upTimes != null && Minecraft.getInstance().options.keyPlayerList.isDown()) {
             getElementsToDraw().draw(drawContext);
         }
     }
 
     public static ElementGroup getElementsToDraw() {
         List<Element> elementsList = new ArrayList<>();
-        TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+        Font textRenderer = Minecraft.getInstance().font;
         int rectangleHeight = 12;
         float scale = 1F;
         float startY = LocationsHandler.getStartY("worldInfoOnTab", scale);
         if (Utils.getCurrentWorld() != null) {
             String yourWorldText = "Your world §b" + Utils.getCurrentWorld() + "§f: " + Utils.getReadableTime(upTimes.getAge(Utils.getCurrentWorld()));
-            int rectangleWidth = textRenderer.getWidth(yourWorldText) + 4;
+            int rectangleWidth = textRenderer.width(yourWorldText) + 4;
             float yourWorldStartX = LocationsHandler.getStartX("worldInfoOnTab", rectangleWidth, scale);
             elementsList.add(new RectangleElement(yourWorldStartX, startY + rectangleHeight, rectangleWidth, rectangleHeight, scale, new Color(0, 0, 255, 100)));
             elementsList.add(new TextElement(yourWorldText, yourWorldStartX + 2, startY + 2 + rectangleHeight, scale, Color.WHITE));
@@ -60,7 +59,7 @@ public class WorldInfoOnTab {
         String newestWorld = upTimes.getNewestWorld();
         if (newestWorld != null) {
             String newestWorldText = "Newest world §b" + newestWorld + "§f: " + Utils.getReadableTime(upTimes.getAge(newestWorld));
-            int rectangleWidth = textRenderer.getWidth(newestWorldText) + 4;
+            int rectangleWidth = textRenderer.width(newestWorldText) + 4;
             float newestWorldStartX = LocationsHandler.getStartX("worldInfoOnTab", rectangleWidth, scale);
             elementsList.add(new RectangleElement(newestWorldStartX, startY, rectangleWidth, rectangleHeight, scale, new Color(0, 0, 255, 100)));
             elementsList.add(new TextElement(newestWorldText, newestWorldStartX + 2, startY + 2, scale, Color.WHITE));

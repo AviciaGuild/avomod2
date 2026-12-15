@@ -8,8 +8,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
-import net.minecraft.text.Text;
-
+import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.Map;
 
@@ -26,7 +25,7 @@ public class UpCommand {
                         int amount = Integer.parseInt(getString(context, "amount"));
                         sendWorldAges(context, amount);
                     } catch (NumberFormatException e) {
-                        CommandFeedback.send(context, Text.of("§cInvalid amount entered"));
+                        CommandFeedback.send(context, Component.nullToEmpty("§cInvalid amount entered"));
                     }
                     return 0;
                 }).then(ClientCommandManager.argument("minAge", word()).executes(context -> {
@@ -35,7 +34,7 @@ public class UpCommand {
                         int amount = Integer.parseInt(getString(context, "amount"));
                         sendWorldAges(context, amount, minAge);
                     } catch (NumberFormatException e) {
-                        CommandFeedback.send(context, Text.of("§cInvalid amount entered"));
+                        CommandFeedback.send(context, Component.nullToEmpty("§cInvalid amount entered"));
                     }
                     return 0;
                 })))
@@ -47,16 +46,16 @@ public class UpCommand {
 
     private static void sendWorldAges(CommandContext<FabricClientCommandSource> context, int amountToSend, int minAge) {
         if (amountToSend <= 0) {
-            CommandFeedback.send(context, Text.literal("§cNo worlds match your criteria"));
+            CommandFeedback.send(context, Component.literal("§cNo worlds match your criteria"));
             return;
         }
         Thread thread = new Thread(() -> {
-            CommandFeedback.send(context, Text.literal(String.format("§bShowing %s worlds with minimum age %sm:", amountToSend, minAge)));
+            CommandFeedback.send(context, Component.literal(String.format("§bShowing %s worlds with minimum age %sm:", amountToSend, minAge)));
             UpTimes upTimes = new UpTimes();
             int iterations = 0;
             ArrayList<Map.Entry<String, JsonElement>> worldUpTimeData = upTimes.getWorldUpTimeData();
             if (worldUpTimeData == null) {
-                CommandFeedback.send(context, Text.literal("§cThere was an error retrieving the world data"));
+                CommandFeedback.send(context, Component.literal("§cThere was an error retrieving the world data"));
                 return;
             }
             for (Map.Entry<String, JsonElement> worldData : worldUpTimeData) {

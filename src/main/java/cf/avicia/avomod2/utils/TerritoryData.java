@@ -9,10 +9,6 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.sun.net.httpserver.HttpServer;
-import net.minecraft.advancement.Advancement;
-import net.minecraft.advancement.AdvancementFrame;
-import net.minecraft.advancement.PlacedAdvancement;
-import net.minecraft.client.MinecraftClient;
 import oshi.util.tuples.Pair;
 
 import java.net.InetSocketAddress;
@@ -20,6 +16,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import net.minecraft.advancements.Advancement;
+import net.minecraft.advancements.AdvancementNode;
+import net.minecraft.advancements.AdvancementType;
+import net.minecraft.client.Minecraft;
 
 public class TerritoryData {
     private final static Map<String, String> defenses = new HashMap<>();
@@ -34,11 +34,11 @@ public class TerritoryData {
 
     public static void updateTerritoryData() {
         try {
-            if (MinecraftClient.getInstance().getNetworkHandler() == null) return;
+            if (Minecraft.getInstance().getConnection() == null) return;
             Map<String, Territory> territoriesMap = new HashMap<>();
 
-            for (PlacedAdvancement placedAdvancement : MinecraftClient.getInstance().getNetworkHandler().getAdvancementHandler().getManager().getAdvancements()) {
-                Advancement advancement = placedAdvancement.getAdvancement();
+            for (AdvancementNode placedAdvancement : Minecraft.getInstance().getConnection().getAdvancements().getTree().nodes()) {
+                Advancement advancement = placedAdvancement.advancement();
                 if (advancement.display().isPresent()) {
                     try {
                         String territoryName = advancement.display().get().getTitle().getString().trim();
@@ -50,7 +50,7 @@ public class TerritoryData {
                         int index2 = territoryData.indexOf(" Trading Routes");
 
                         if (index1 != -1 && index2 != -1) {
-                            Territory territory = Territory.parseTerritory(territoryData, advancement.display().get().getFrame() == AdvancementFrame.CHALLENGE);
+                            Territory territory = Territory.parseTerritory(territoryData, advancement.display().get().getType() == AdvancementType.CHALLENGE);
                             territoriesMap.put(territoryName, territory);
                             String territoryDefense = territoryData.substring(index1 + 20, index2);
 
@@ -152,7 +152,7 @@ public class TerritoryData {
     }
 
     public static void onTick() {
-        if (ConfigsHandler.getConfigBoolean("disableAll") || MinecraftClient.getInstance().player == null) return;
+        if (ConfigsHandler.getConfigBoolean("disableAll") || Minecraft.getInstance().player == null) return;
         if (!hasDataBeenRequested) {
             makeApiRequest();
         }

@@ -6,22 +6,21 @@ import cf.avicia.avomod2.client.eventhandlers.hudevents.attacktimermenu.AttackTi
 import cf.avicia.avomod2.client.eventhandlers.hudevents.attacktimermenu.ChatDefenseInfo;
 import cf.avicia.avomod2.utils.MessageType;
 import cf.avicia.avomod2.utils.Utils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.text.Text;
-import net.minecraft.util.collection.DefaultedList;
-
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.core.NonNullList;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 
 public class AttackedTerritoryDifficulty {
 
@@ -29,22 +28,22 @@ public class AttackedTerritoryDifficulty {
     private static String currentTerritory = null;
     private static String currentDefense = null;
 
-    public static void beforeRender(MinecraftClient client, Screen screen, int scaledWidth, int scaledHeight, Screen screen1, DrawContext drawContext, int mouseX, int mouseY) {
+    public static void beforeRender(Minecraft client, Screen screen, int scaledWidth, int scaledHeight, Screen screen1, GuiGraphics drawContext, int mouseX, int mouseY) {
         if (ConfigsHandler.getConfigBoolean("disableAll") || client.player == null || screen == null) return;
-        if (!(screen1 instanceof GenericContainerScreen) || !screen1.getTitle().getString().contains("Attacking: "))
+        if (!(screen1 instanceof ContainerScreen) || !screen1.getTitle().getString().contains("Attacking: "))
             return;
         try {
             String territoryDefense = null;
 
-            DefaultedList<Slot> containerSlots = client.player.currentScreenHandler.slots;
-            ItemStack attackInfoItem = containerSlots.get(13).getStack();
-            List<Text> territoryLore = attackInfoItem.getTooltip(Item.TooltipContext.DEFAULT, client.player, TooltipType.ADVANCED);
+            NonNullList<Slot> containerSlots = client.player.containerMenu.slots;
+            ItemStack attackInfoItem = containerSlots.get(13).getItem();
+            List<Component> territoryLore = attackInfoItem.getTooltipLines(Item.TooltipContext.EMPTY, client.player, TooltipFlag.ADVANCED);
             if (territoryLore.size() < 2) {
                 return;
             }
             String territoryDefenseMessage = territoryLore.get(1).getString();
 
-            Optional<Text> timerTextOptional = territoryLore.stream().filter(line ->
+            Optional<Component> timerTextOptional = territoryLore.stream().filter(line ->
                     Objects.requireNonNull(Utils.getUnformattedString(line.getString())).startsWith("Time to Start")).findFirst();
             if (timerTextOptional.isEmpty()) return;
 
@@ -71,7 +70,7 @@ public class AttackedTerritoryDifficulty {
         }
     }
 
-    public static Text onMessage(Text message) {
+    public static Component onMessage(Component message) {
         if (ConfigsHandler.getConfigBoolean("disableAll")) return message;
         String unformattedMessage = Utils.getUnformattedString(message.getString());
         if (unformattedMessage == null) return message;
@@ -81,8 +80,8 @@ public class AttackedTerritoryDifficulty {
             if (System.currentTimeMillis() - currentTime > 5000 || !territory.equals(currentTerritory))
                 return message;
 
-            if (MinecraftClient.getInstance().getNetworkHandler() != null) {
-                MinecraftClient.getInstance().getNetworkHandler().sendChatCommand(String.format("g %s defense is %s", currentTerritory, currentDefense));
+            if (Minecraft.getInstance().getConnection() != null) {
+                Minecraft.getInstance().getConnection().sendCommand(String.format("g %s defense is %s", currentTerritory, currentDefense));
             }
         }
         boolean isGuildMessage = Utils.getMessageType(message) == MessageType.GUILD;

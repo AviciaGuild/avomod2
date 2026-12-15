@@ -3,11 +3,6 @@ package cf.avicia.avomod2.mixin;
 import cf.avicia.avomod2.client.customevents.ChatMessageClickedCallback;
 import cf.avicia.avomod2.client.customevents.ChatMouseClickedCallback;
 import cf.avicia.avomod2.utils.Utils;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.hud.ChatHud;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
 import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,16 +11,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
 
-@Mixin(ChatHud.class)
+@Mixin(ChatComponent.class)
 public abstract class ChatMouseClickedMixin {
-    @Inject(method = "render(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/font/TextRenderer;IIIZZ)V",
+    @Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;IIIZZ)V",
             at = @At("HEAD"))
-    private void mouseClicked(DrawContext context, TextRenderer textRenderer, int currentTick, int mouseX, int mouseY, boolean interactable, boolean bl, CallbackInfo ci) {
+    private void mouseClicked(GuiGraphics context, Font textRenderer, int currentTick, int mouseX, int mouseY, boolean interactable, boolean bl, CallbackInfo ci) {
         try {
             if (interactable && Utils.isMouseDown(GLFW.GLFW_MOUSE_BUTTON_LEFT)) {
-                List<ActionResult> results = new ArrayList<>();
-                Text clickedMessage = Utils.getChatMessageAt(mouseX, mouseY);
+                List<InteractionResult> results = new ArrayList<>();
+                Component clickedMessage = Utils.getChatMessageAt(mouseX, mouseY);
                 if (clickedMessage != null) {
                     results.add(ChatMessageClickedCallback.EVENT.invoker().messageClicked(clickedMessage));
                 }

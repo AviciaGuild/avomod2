@@ -1,20 +1,19 @@
 package cf.avicia.avomod2.client.configs;
 
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.Text;
-
 import java.util.ArrayList;
 import java.util.stream.Collectors;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.network.chat.Component;
 
-public class SearchTextField extends TextFieldWidget {
+public class SearchTextField extends EditBox {
     private final ConfigsGui configsGui;
 
     private String oldText = "";
-    public SearchTextField(TextRenderer textRenderer, int x, int y, int par5Width, int par6Height, ConfigsGui configsGui) {
-        super(textRenderer, x, y, par5Width, par6Height, Text.of(""));
+    public SearchTextField(Font textRenderer, int x, int y, int par5Width, int par6Height, ConfigsGui configsGui) {
+        super(textRenderer, x, y, par5Width, par6Height, Component.nullToEmpty(""));
         this.configsGui = configsGui;
-        this.setChangedListener(this::onChange);
+        this.setResponder(this::onChange);
     }
 
     public void onChange(String newText) {

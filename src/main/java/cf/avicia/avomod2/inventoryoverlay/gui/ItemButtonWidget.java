@@ -3,33 +3,32 @@ package cf.avicia.avomod2.inventoryoverlay.gui;
 import cf.avicia.avomod2.inventoryoverlay.item.WynnItem;
 import cf.avicia.avomod2.inventoryoverlay.util.InventoryOverlayUtils;
 import cf.avicia.avomod2.utils.Utils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.input.AbstractInput;
-import net.minecraft.item.ItemStack;
-
 import java.util.List;
 import java.util.stream.Stream;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.world.item.ItemStack;
 
-public class ItemButtonWidget extends ButtonWidget {
+public class ItemButtonWidget extends Button {
     ItemStack item;
     WynnItem wynnItem;
 
     public ItemButtonWidget(int x, int y, int slotSize, ItemStack item, WynnItem wynnItem) {
-        super(x, y, slotSize, slotSize, net.minecraft.text.Text.empty(), (widget) -> {}, DEFAULT_NARRATION_SUPPLIER);
+        super(x, y, slotSize, slotSize, net.minecraft.network.chat.Component.empty(), (widget) -> {}, DEFAULT_NARRATION);
         this.item = item;
         this.wynnItem = wynnItem;
     }
 
 
     @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         if (this.active && this.visible && this.isMouseOver(click.x(), click.y())) {
-            this.playDownSound(MinecraftClient.getInstance().getSoundManager());
-            Screen currentScreen = MinecraftClient.getInstance().currentScreen;
+            this.playDownSound(Minecraft.getInstance().getSoundManager());
+            Screen currentScreen = Minecraft.getInstance().screen;
             if (currentScreen == null) {
                 return false; // This should never happen
             }
@@ -38,7 +37,7 @@ public class ItemButtonWidget extends ButtonWidget {
             } else if (click.button() == 0) {
                 if (!(currentScreen instanceof ObtainingInfoScreen)) {
                     // Don't allow opening info screens inside of info screens
-                    MinecraftClient.getInstance().setScreen(new ObtainingInfoScreen(currentScreen, wynnItem, item));
+                    Minecraft.getInstance().setScreen(new ObtainingInfoScreen(currentScreen, wynnItem, item));
                 }
             }
         }
@@ -46,7 +45,7 @@ public class ItemButtonWidget extends ButtonWidget {
     }
 
     @Override
-    protected void drawIcon(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+    protected void renderContents(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
         try {
             int minX = getX();
             int minY = getY();
@@ -57,20 +56,20 @@ public class ItemButtonWidget extends ButtonWidget {
 
             int outlineColor = hovered ? 0xFFC6C6C6 : 0xFFFFFFFF;
             int fillOpacity = hovered ? 0x6B000000 : 0x88000000;
-            context.getMatrices().pushMatrix();
+            context.pose().pushMatrix();
     //        context.getMatrices().translate(0.0, 0.0, 160F);
             context.fill(minX, minY, maxX, maxY, fillOpacity | wynnItem.getBackgroundColor());
-            context.drawHorizontalLine(minX, maxX, minY, outlineColor);
-            context.drawHorizontalLine(minX, maxX, maxY, outlineColor);
-            context.drawVerticalLine(minX, minY, maxY, outlineColor);
-            context.drawVerticalLine(maxX, minY, maxY, outlineColor);
+            context.hLine(minX, maxX, minY, outlineColor);
+            context.hLine(minX, maxX, maxY, outlineColor);
+            context.vLine(minX, minY, maxY, outlineColor);
+            context.vLine(maxX, minY, maxY, outlineColor);
 
-            context.drawItem(item, minX + 2, minY + 2);
-            context.getMatrices().popMatrix();
-            if (isHovered() && MinecraftClient.getInstance().currentScreen != null) {
-                Stream<net.minecraft.text.Text> infoTooltip = Utils.isShiftDown() ? Stream.of(net.minecraft.text.Text.empty(), net.minecraft.text.Text.of("§7Left-click for Drop Info"), net.minecraft.text.Text.of("§7Right-click to Open Wiki")) : Stream.of(net.minecraft.text.Text.empty(), net.minecraft.text.Text.of("§7Hold SHIFT for Hints"));
-                List<net.minecraft.text.Text> tooltip = Stream.concat(Stream.concat(Stream.of(net.minecraft.text.Text.of(item.getName())), wynnItem.getLore().stream()), infoTooltip).toList();
-                context.drawTooltip(MinecraftClient.getInstance().textRenderer, tooltip, mouseX, mouseY);
+            context.renderItem(item, minX + 2, minY + 2);
+            context.pose().popMatrix();
+            if (isHovered() && Minecraft.getInstance().screen != null) {
+                Stream<net.minecraft.network.chat.Component> infoTooltip = Utils.isShiftDown() ? Stream.of(net.minecraft.network.chat.Component.empty(), net.minecraft.network.chat.Component.nullToEmpty("§7Left-click for Drop Info"), net.minecraft.network.chat.Component.nullToEmpty("§7Right-click to Open Wiki")) : Stream.of(net.minecraft.network.chat.Component.empty(), net.minecraft.network.chat.Component.nullToEmpty("§7Hold SHIFT for Hints"));
+                List<net.minecraft.network.chat.Component> tooltip = Stream.concat(Stream.concat(Stream.of(net.minecraft.network.chat.Component.translationArg(item.getHoverName())), wynnItem.getLore().stream()), infoTooltip).toList();
+                context.setComponentTooltipForNextFrame(Minecraft.getInstance().font, tooltip, mouseX, mouseY);
             }
         } catch (Exception e) {
             // If they decide to change something unexpectedly...
@@ -79,6 +78,6 @@ public class ItemButtonWidget extends ButtonWidget {
     }
 
     @Override
-    public void onPress(AbstractInput input) {
+    public void onPress(InputWithModifiers input) {
     }
 }

@@ -5,17 +5,16 @@ import cf.avicia.avomod2.inventoryoverlay.gui.RegularButtonWidget;
 import cf.avicia.avomod2.inventoryoverlay.util.InventoryOverlayUtils;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.text.Text;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import java.util.List;
 
 /**
@@ -42,7 +41,7 @@ public class ProfessionHighlighter {
             new Profession("Ⓛ", "Alchemism", List.of("potions")));
     private static final int HIGHLIGHT_COLOR = 0x640000FF;
 
-    private static ButtonWidget buttonWidget;
+    private static Button buttonWidget;
     private static int selectedProfIndex = 0;
 
     public static void addProfessionButton(Screen screen, int scaledWidth, int scaledHeight) {
@@ -54,7 +53,7 @@ public class ProfessionHighlighter {
                 buttonWidget.setFocused(false);
                 if (buttonWidget.isMouseOver(click.x(), click.y()) && click.button() == 1) {
                     select(selectedProfIndex + PROFESSIONS.size() - 1);
-                    ClickableWidget.playClickSound(MinecraftClient.getInstance().getSoundManager());
+                    AbstractWidget.playButtonClickSound(Minecraft.getInstance().getSoundManager());
                 }
             }
             return true;
@@ -64,22 +63,22 @@ public class ProfessionHighlighter {
     private static void select(int index) {
         selectedProfIndex = index % PROFESSIONS.size();
         Profession profession = PROFESSIONS.get(selectedProfIndex);
-        buttonWidget.setMessage(Text.of(profession.label()));
-        buttonWidget.setTooltip(Tooltip.of(Text.of(profession.name() == null ? "Highlight ingredients for a profession" : profession.name())));
+        buttonWidget.setMessage(Component.nullToEmpty(profession.label()));
+        buttonWidget.setTooltip(Tooltip.create(Component.nullToEmpty(profession.name() == null ? "Highlight ingredients for a profession" : profession.name())));
     }
 
     /** Called from HandledScreen.render (see InventoryOverlayRenderMixin) so the highlights stay under tooltips. */
-    public static void render(Screen screen, MinecraftClient client, DrawContext drawContext) {
-        if (!(screen instanceof GenericContainerScreen containerScreen) || client.player == null || selectedProfIndex == 0
+    public static void render(Screen screen, Minecraft client, GuiGraphics drawContext) {
+        if (!(screen instanceof ContainerScreen containerScreen) || client.player == null || selectedProfIndex == 0
                 || ConfigsHandler.getConfigBoolean("disableAll") || !ConfigsHandler.getConfigBoolean("profHighlighter")) {
             return;
         }
         Profession profession = PROFESSIONS.get(selectedProfIndex);
-        for (Slot slot : client.player.currentScreenHandler.slots) {
-            ItemStack stack = slot.getStack();
+        for (Slot slot : client.player.containerMenu.slots) {
+            ItemStack stack = slot.getItem();
             if (stack.isEmpty() || !isUsedBy(InventoryOverlayUtils.loreText(stack), profession)) continue;
-            int x = containerScreen.x + slot.x;
-            int y = containerScreen.y + slot.y;
+            int x = containerScreen.leftPos + slot.x;
+            int y = containerScreen.topPos + slot.y;
             drawContext.fill(x, y, x + 16, y + 16, HIGHLIGHT_COLOR);
         }
     }
@@ -111,12 +110,12 @@ public class ProfessionHighlighter {
     }
 
     private static void init(int scaledWidth, int scaledHeight) {
-        final int slots = MinecraftClient.getInstance().player != null ? MinecraftClient.getInstance().player.currentScreenHandler.slots.size() : 0;
+        final int slots = Minecraft.getInstance().player != null ? Minecraft.getInstance().player.containerMenu.slots.size() : 0;
         final int rows = slots / 9;
         final int rowHeight = 18;
         final double rowHeightAdjustment = Math.floor(((rows - 3) * -0.5) * rowHeight);
         int topLeftY = (int) ((scaledHeight / 2) - rowHeightAdjustment - (rows - 1) * rowHeight - 12);
-        buttonWidget = new RegularButtonWidget((scaledWidth / 2) + 90, topLeftY, 20, 20, Text.empty(), button -> select(selectedProfIndex + 1));
+        buttonWidget = new RegularButtonWidget((scaledWidth / 2) + 90, topLeftY, 20, 20, Component.empty(), button -> select(selectedProfIndex + 1));
         select(selectedProfIndex);
     }
 }
