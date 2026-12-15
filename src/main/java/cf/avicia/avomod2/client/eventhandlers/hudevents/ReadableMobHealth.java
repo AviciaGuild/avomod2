@@ -4,7 +4,7 @@ import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.utils.Utils;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.PlainTextContents;
@@ -26,7 +26,7 @@ public class ReadableMobHealth {
     /** 4+ digits followed by the heart, allowing § colour codes in between. */
     private static final Pattern HEALTH = Pattern.compile("(?<!\\d)(\\d{4,})(?=(?:§.)*❤)");
 
-    public static InteractionResult onRenderBossBar(GuiGraphics drawContext, int x, int y, BossEvent bossBar) {
+    public static InteractionResult onRenderBossBar(GuiGraphicsExtractor drawContext, int x, int y, BossEvent bossBar) {
         if (ConfigsHandler.getConfigBoolean("readableHealth")) {
             Component shortened = shortenHealth(bossBar.getName());
             if (shortened != bossBar.getName()) {

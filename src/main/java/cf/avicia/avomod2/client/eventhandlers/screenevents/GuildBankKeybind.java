@@ -4,13 +4,13 @@ import cf.avicia.avomod2.client.AvoMod2Client;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.utils.Utils;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.impl.client.keybinding.KeyBindingRegistryImpl;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 
 public class GuildBankKeybind {
@@ -21,7 +21,7 @@ public class GuildBankKeybind {
 
     public static void init() {
         keyBinding = new KeyMapping("Keybind to open guild bank", InputConstants.KEY_Y, AvoMod2Client.avomodCategory);
-        KeyBindingRegistryImpl.registerKeyBinding(keyBinding);
+        KeyMappingHelper.registerKeyMapping(keyBinding);
     }
 
     public static void onTick() {
@@ -51,7 +51,7 @@ public class GuildBankKeybind {
                 screenHandler,
                 (short) 15,
                 (byte) 0,
-                ClickType.PICKUP,
+                ContainerInput.PICKUP,
                 guildBankItem
         );
         openingBank = false;

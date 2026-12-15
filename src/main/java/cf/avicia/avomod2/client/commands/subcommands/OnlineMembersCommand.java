@@ -6,7 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
@@ -17,8 +17,8 @@ import static com.mojang.brigadier.arguments.StringArgumentType.*;
 public class OnlineMembersCommand {
 
     public static LiteralArgumentBuilder<FabricClientCommandSource> command(String commandName) {
-        return ClientCommandManager.literal(commandName)
-                .then(ClientCommandManager.argument("guildName", greedyString())
+        return ClientCommands.literal(commandName)
+                .then(ClientCommands.argument("guildName", greedyString())
                         .executes(context -> {
                             Thread thread = new Thread(() -> {
                                 try {

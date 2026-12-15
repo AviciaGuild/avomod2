@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class WorldInfoOnTab {
 
@@ -31,12 +31,14 @@ public class WorldInfoOnTab {
                 throw new RuntimeException(e);
             }
         });
+        // Daemon: since 26.x the client waits for non-daemon threads on exit and a watchdog crashes the game after 15 s.
+        thread.setDaemon(true);
         if (!thread.isAlive()) {
             thread.start();
         }
     }
 
-    public static void render(GuiGraphics drawContext) {
+    public static void render(GuiGraphicsExtractor drawContext) {
         if (!ConfigsHandler.getConfigBoolean("worldInfoOnTab") || ConfigsHandler.getConfigBoolean("disableAll")) return;
         if (upTimes != null && Minecraft.getInstance().options.keyPlayerList.isDown()) {
             getElementsToDraw().draw(drawContext);

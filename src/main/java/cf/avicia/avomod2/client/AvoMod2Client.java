@@ -30,9 +30,10 @@ import cf.avicia.avomod2.utils.TerritoryData;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -65,7 +66,7 @@ public class AvoMod2Client implements ClientModInitializer {
         ItemsDataHandler.updateItemsFromAPI();
 
         ChatMessageCallback.EVENT.register(TriggerChatEvents::onMessage);
-        HudRenderCallback.EVENT.register((context, renderTickCounter) -> TriggerHudEvents.onRender(context));
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("avomod2", "hud"), TriggerHudEvents::onRender);
         RenderBossBarCallback.EVENT.register(TriggerHudEvents::onBossBarRender);
         ChatMouseClickedCallback.EVENT.register(TriggerChatMouseClickedEvents::mouseClicked);
         ChatMessageClickedCallback.EVENT.register(CopyClickedMessage::messageClicked);
@@ -76,13 +77,13 @@ public class AvoMod2Client implements ClientModInitializer {
 
         // Beacon beams go through the render command queue, which is drawn together with the entities: submitting
         // them AFTER_ENTITIES is too late (they were never drawn).
-        WorldRenderEvents.BEFORE_ENTITIES.register(context -> {
+        LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
             BeaconManager.onWorldRender(context);
             TotemHighlight.renderLabel(context);
             cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.renderBeamsAndLabels(context);
             cf.avicia.avomod2.client.renderer.totem.TotemPreview.renderLabels(context);
         });
-        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
+        LevelRenderEvents.BEFORE_GIZMOS.register(context -> {
             WarTracker.afterEntityRender();
             TerritoryOutlineRenderer.renderOutline(context);
             TotemHighlight.render(context);
@@ -91,8 +92,10 @@ public class AvoMod2Client implements ClientModInitializer {
         });
 
         ScreenEvents.AFTER_INIT.register(TriggerScreenEvents::afterInit);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> TerritoryData.stopHTTPServer());
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             TerritoryData.onTick();
+            cf.avicia.avomod2.inventoryoverlay.util.ItemStackBuilder.onTick();
             BeaconManager.onTick();
             cf.avicia.avomod2.client.renderer.totem.TotemTracker.onTick();
             cf.avicia.avomod2.client.renderer.totem.TotemPreview.onTick();
@@ -106,13 +109,13 @@ public class AvoMod2Client implements ClientModInitializer {
             WarTracker.onTick();
             AutoSkipDialogue.onTick();
 
-            if (Minecraft.getInstance().screen == null && InventoryOverlay.isInteractedWith) {
+            if (Minecraft.getInstance().gui.screen() == null && InventoryOverlay.isInteractedWith) {
                 // Hide the overlay if inventories are exited
                 InventoryOverlay.isInteractedWith = false;
             }
 
             if (screenToRender != null) {
-                client.setScreen(screenToRender);
+                client.gui.setScreen(screenToRender);
                 screenToRender = null;
             }
         });

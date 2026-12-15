@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import java.util.List;
@@ -64,7 +64,7 @@ public class BombBellTracker {
                 bombData.getBombType().equals(bomb.getBombType()));
     }
 
-    public static void render(GuiGraphics drawContext) {
+    public static void render(GuiGraphicsExtractor drawContext) {
         if (!ConfigsHandler.getConfigBoolean("bombBellTracker")) return;
         getElementsToDraw(storedBombs).draw(drawContext);
     }

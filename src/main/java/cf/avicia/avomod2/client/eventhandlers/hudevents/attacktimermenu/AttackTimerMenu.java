@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.scores.Objective;
@@ -31,7 +31,7 @@ public class AttackTimerMenu {
     public static final HashMap<String, Pair<String, Long>> savedDefenses = new HashMap<>();
     public static final HashMap<String, ChatDefenseInfo> chatDefenses = new HashMap<>();
 
-    public static void render(GuiGraphics drawContext) {
+    public static void render(GuiGraphicsExtractor drawContext) {
         if (!ConfigsHandler.getConfigBoolean("attacksMenu")) return;
         ElementGroup elementsToDraw = getElementsToDraw(getUpcomingAttacks(), false);
         if (elementsToDraw != null) {
@@ -185,10 +185,10 @@ public class AttackTimerMenu {
                 BeaconManager.compassLocation = territoryLocation;
 
                 if (BeaconManager.compassLocation != null) {
-                    Minecraft.getInstance().gui.getChat().addMessage(Utils.makeMessageThatRunsCommand("A blue beacon beam has been created in " + attackCoordinate.getKey() + " at (§3§n" + territoryLocation.x() + ", " + territoryLocation.z() + "§f)", String.format("/compass %s %s", territoryLocation.x(), territoryLocation.z())));
+                    Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Utils.makeMessageThatRunsCommand("A blue beacon beam has been created in " + attackCoordinate.getKey() + " at (§3§n" + territoryLocation.x() + ", " + territoryLocation.z() + "§f)", String.format("/compass %s %s", territoryLocation.x(), territoryLocation.z())));
                     BeaconManager.compassTerritory = attackCoordinate.getKey();
                 } else {
-                    Minecraft.getInstance().gui.getChat().addMessage(Component.nullToEmpty("Not a correct territory name (probably too long for the scoreboard)"));
+                    Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.nullToEmpty("Not a correct territory name (probably too long for the scoreboard)"));
                 }
             }
         }

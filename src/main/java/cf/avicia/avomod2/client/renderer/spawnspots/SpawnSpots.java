@@ -5,7 +5,7 @@ import cf.avicia.avomod2.client.renderer.totem.TotemHighlight;
 import cf.avicia.avomod2.client.renderer.totem.TotemPlanner;
 import cf.avicia.avomod2.inventoryoverlay.util.LocationNames;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -90,7 +90,7 @@ public final class SpawnSpots {
                             "For rare mobs: marks the spots you have walked to and points you to the next one")))));
             message.append(Component.literal(" "));
         }
-        client.player.displayClientMessage(message.append(clearLink()), false);
+        client.player.sendSystemMessage(message.append(clearLink()));
     }
 
     /** Turns rare-mob mode on or off for the shown spots. False if no spots are shown. */
@@ -104,12 +104,12 @@ public final class SpawnSpots {
         long now = System.currentTimeMillis();
         SpotRoute.markVisited(spots, checkedAt, client.player.getX(), client.player.getZ(), now);
         next = SpotRoute.next(spots, checkedAt, client.player.getX(), client.player.getZ(), now);
-        client.player.displayClientMessage(prefix().append(Component.literal("Tracking checked spots for " + title + ": walk into a spot to check it. ").withStyle(ChatFormatting.GRAY))
+        client.player.sendSystemMessage(prefix().append(Component.literal("Tracking checked spots for " + title + ": walk into a spot to check it. ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal("White").withStyle(ChatFormatting.WHITE)).append(Component.literal(" = next, ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal("aqua").withStyle(ChatFormatting.AQUA)).append(Component.literal(" = not checked (or 10+ min ago), ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal("grey").withStyle(ChatFormatting.GRAY)).append(Component.literal(" = under 2 min, ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal("yellow").withStyle(ChatFormatting.YELLOW)).append(Component.literal(" = 2-5 min, ").withStyle(ChatFormatting.GRAY))
-                .append(Component.literal("orange").withStyle(ChatFormatting.GOLD)).append(Component.literal(" = 5-10 min ago.").withStyle(ChatFormatting.GRAY)), false);
+                .append(Component.literal("orange").withStyle(ChatFormatting.GOLD)).append(Component.literal(" = 5-10 min ago.").withStyle(ChatFormatting.GRAY)));
         return true;
     }
 
@@ -145,12 +145,12 @@ public final class SpawnSpots {
                 message.append(Component.literal(", next: ").withStyle(ChatFormatting.GRAY))
                         .append(Component.literal(LocationNames.formatDistance(Math.hypot(n.x() - px, n.z() - pz)) + " away").withStyle(ChatFormatting.YELLOW));
             }
-            client.player.displayClientMessage(message, false);
+            client.player.sendSystemMessage(message);
         }
     }
 
     /** Spawn areas on the ground, for spots near the player: a faint disk on the floor and a ring. AFTER_ENTITIES (gizmos). */
-    public static void render(WorldRenderContext ctx) {
+    public static void render(LevelSubmitContext ctx) {
         Minecraft client = Minecraft.getInstance();
         ClientLevel world = client.level;
         if (title == null || world == null || client.player == null) return;
@@ -223,11 +223,11 @@ public final class SpawnSpots {
      * Beams for far spots, and labels. BEFORE_ENTITIES: beams and text go through the render command queue, which is
      * drawn with the entities.
      */
-    public static void renderBeamsAndLabels(WorldRenderContext ctx) {
+    public static void renderBeamsAndLabels(LevelSubmitContext ctx) {
         Minecraft client = Minecraft.getInstance();
         ClientLevel world = client.level;
-        Camera camera = ctx.gameRenderer().getMainCamera();
-        if (title == null || world == null || client.player == null || camera == null || ctx.commandQueue() == null) return;
+        Camera camera = ctx.gameRenderer().mainCamera();
+        if (title == null || world == null || client.player == null || camera == null || ctx.submitNodeCollector() == null) return;
         double px = client.player.getX(), pz = client.player.getZ();
         long now = System.currentTimeMillis();
 
@@ -273,7 +273,7 @@ public final class SpawnSpots {
 
     /** A thin beam at the spot (pulled in to the render distance, like the item beacon), with a label if ranked. */
     /** @param labelRank -1: no label; otherwise how many label heights above the lowest one */
-    private static void beam(WorldRenderContext ctx, Camera camera, int index, int color, boolean isNext, int labelRank) {
+    private static void beam(LevelSubmitContext ctx, Camera camera, int index, int color, boolean isNext, int labelRank) {
         TotemPlanner.Spot spot = spots.get(index);
         Minecraft client = Minecraft.getInstance();
         Vec3 cam = camera.position();
@@ -284,11 +284,11 @@ public final class SpawnSpots {
             dx *= maxDistance / distance;
             dz *= maxDistance / distance;
         }
-        PoseStack matrices = ctx.matrices();
+        PoseStack matrices = ctx.poseStack();
         matrices.pushPose();
         matrices.translate(dx, -300, dz);
-        float animationTime = camera.entity().tickCount + camera.getPartialTickTime();
-        BeaconRenderer.submitBeaconBeam(matrices, ctx.commandQueue(), BeaconRenderer.BEAM_LOCATION, 1.0F, animationTime,
+        float animationTime = camera.entity().tickCount + camera.getCameraEntityPartialTicks(Minecraft.getInstance().getDeltaTracker());
+        BeaconRenderer.submitBeaconBeam(matrices, ctx.submitNodeCollector(), BeaconRenderer.BEAM_LOCATION, 1.0F, animationTime,
                 0, BeaconRenderer.MAX_RENDER_Y, color, isNext ? 0.25F : 0.12F, isNext ? 0.3F : 0.15F);
         matrices.popPose();
         if (labelRank < 0) return;
@@ -302,7 +302,7 @@ public final class SpawnSpots {
      * "Next: Scared Eye · 230m ↗" on screen while tracking, so the next spot is easy to find even behind a mountain.
      * A movable HUD element (key "spawnSpotsNext", "Edit AvoMod Locations").
      */
-    public static void renderHud(net.minecraft.client.gui.GuiGraphics context) {
+    public static void renderHud(net.minecraft.client.gui.GuiGraphicsExtractor context) {
         Minecraft client = Minecraft.getInstance();
         if (title == null || !tracking || next < 0 || client.player == null) return;
         TotemPlanner.Spot spot = spots.get(next);

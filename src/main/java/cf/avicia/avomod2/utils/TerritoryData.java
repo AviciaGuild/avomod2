@@ -37,12 +37,12 @@ public class TerritoryData {
             if (Minecraft.getInstance().getConnection() == null) return;
             Map<String, Territory> territoriesMap = new HashMap<>();
 
-            for (AdvancementNode placedAdvancement : Minecraft.getInstance().getConnection().getAdvancements().getTree().nodes()) {
+            for (AdvancementNode placedAdvancement : Minecraft.getInstance().getConnection().getAdvancements().tree().nodes()) {
                 Advancement advancement = placedAdvancement.advancement();
                 if (advancement.display().isPresent()) {
                     try {
-                        String territoryName = advancement.display().get().getTitle().getString().trim();
-                        String territoryDataFormatted = Utils.getUnformattedString(advancement.display().get().getDescription().getString());
+                        String territoryName = advancement.display().get().title().getString().trim();
+                        String territoryDataFormatted = Utils.getUnformattedString(advancement.display().get().description().getString());
                         if (territoryDataFormatted == null) return;
                         String territoryData = territoryDataFormatted.trim().replaceAll("\\s+", " ").replaceAll("\\n", " ");
 
@@ -50,7 +50,7 @@ public class TerritoryData {
                         int index2 = territoryData.indexOf(" Trading Routes");
 
                         if (index1 != -1 && index2 != -1) {
-                            Territory territory = Territory.parseTerritory(territoryData, advancement.display().get().getType() == AdvancementType.CHALLENGE);
+                            Territory territory = Territory.parseTerritory(territoryData, advancement.display().get().type() == AdvancementType.CHALLENGE);
                             territoriesMap.put(territoryName, territory);
                             String territoryDefense = territoryData.substring(index1 + 20, index2);
 
@@ -122,14 +122,27 @@ public class TerritoryData {
             server.start();
             System.out.println("Territory data started on port 50036");
         } catch (Exception e) {
-            new Thread(() -> {
+            Thread retry = new Thread(() -> {
                 try {
                     Thread.sleep(60_000);
                     startHTTPServer();
                 } catch (Exception err) {
                     err.printStackTrace();
                 }
-            }).start();
+            });
+            retry.setDaemon(true);
+            retry.start();
+        }
+    }
+
+    /**
+     * The server's dispatcher thread is not a daemon, so it would keep the game running after it is closed (since 26.x
+     * the client then waits for it and a watchdog crashes the game). Called when the client stops.
+     */
+    public static void stopHTTPServer() {
+        if (server != null) {
+            server.stop(0);
+            server = null;
         }
     }
 

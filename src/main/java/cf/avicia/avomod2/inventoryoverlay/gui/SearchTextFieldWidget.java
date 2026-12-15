@@ -5,7 +5,7 @@ import cf.avicia.avomod2.inventoryoverlay.util.WynnCurrency;
 import java.awt.*;
 import java.text.DecimalFormat;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -67,9 +67,12 @@ public class SearchTextFieldWidget extends EditBox {
     }
 
     @Override
-    public void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
         updatePlaceholder();
-        super.renderWidget(context, mouseX, mouseY, delta);
+        super.extractWidgetRenderState(context);
         String evaluatedExpression = evaluateExpression();
         if (evaluatedExpression != null) {
 //            context.drawText(textRenderer, Text.of("=" + evaluatedExpression), getCharacterX(getText().length() - 1) + 10, getY() + 6, 0x00ff00, false);

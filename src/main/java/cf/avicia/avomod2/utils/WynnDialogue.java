@@ -72,7 +72,7 @@ public final class WynnDialogue {
         int[] selected = {-1};
         boolean[] isDialogue = {false};
 
-        overlay.visit((style, string) -> {
+        overlay.visitUnbounded((style, string) -> {
             String font = fontId(style);
             if (font == null || !font.startsWith(DIALOGUE_FONT_PREFIX)) return Optional.empty();
             isDialogue[0] = true;

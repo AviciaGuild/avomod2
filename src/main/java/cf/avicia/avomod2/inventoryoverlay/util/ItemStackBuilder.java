@@ -19,6 +19,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.item.component.ItemLore;
@@ -46,11 +47,20 @@ public class ItemStackBuilder {
         return cachedItems;
     }
 
+    // Item data that arrived before a world was loaded. Item stacks can only be created once the item components are
+    // bound, which 26.x does when a world's registries load, so the build waits for that (see onTick).
+    private static volatile Map<String, WynnItem> pendingSource = null;
+
     /** Starts building item stacks for {@code items} in the background, unless already built or being built. */
     public static synchronized void prebuild(@Nullable Map<String, WynnItem> items) {
         if (items == null || items == cachedSource || items == buildingSource) {
             return;
         }
+        if (!Items.STONE.builtInRegistryHolder().areComponentsBound()) {
+            pendingSource = items;
+            return;
+        }
+        pendingSource = null;
         buildingSource = items;
         BUILDER.execute(() -> {
             List<Pair<ItemStack, WynnItem>> itemStacks = new ArrayList<>();
@@ -74,6 +84,12 @@ public class ItemStackBuilder {
                 }
             }
         });
+    }
+
+    /** Called every client tick: starts a build that was waiting for the item components to be bound. */
+    public static void onTick() {
+        Map<String, WynnItem> pending = pendingSource;
+        if (pending != null) prebuild(pending);
     }
 
     public static boolean isBuilding() {

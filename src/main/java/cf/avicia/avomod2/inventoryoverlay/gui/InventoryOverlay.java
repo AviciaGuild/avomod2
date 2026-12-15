@@ -11,7 +11,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -47,6 +47,7 @@ public class InventoryOverlay {
     private final Checkbox searchLoreCheckbox;
     private volatile boolean hasChanged = true; // also set from the item download thread (retry callback)
     private boolean wasFetching;
+    private boolean wasRenderingItems;
     @Nullable
     private RegularButtonWidget progressBarButton;
     private String shownProgress = "";
@@ -82,7 +83,7 @@ public class InventoryOverlay {
             hasChanged = true;
         }).build();
         this.searchLoreCheckbox.setTooltip(Tooltip.create(Component.nullToEmpty("Search Lore")));
-        preExistingButtons = new ArrayList<>(Screens.getButtons(screen));
+        preExistingButtons = new ArrayList<>(Screens.getWidgets(screen));
         wasFetching = ItemsDataHandler.isCurrentlyFetchingItemData;
         sortings = List.of(new Pair<>("Rarity", "By Rarity"), new Pair<>("A-Z", "Alphabetically"), new Pair<>("Lvl↑", "By Level Ascending"), new Pair<>("Lvl↓", "By Level Descending"), new Pair<>("Type", "By Type"), new Pair<>("Filter", "By Active Filter"));
         if (items != null) {
@@ -106,6 +107,12 @@ public class InventoryOverlay {
             wasFetching = fetching;
             hasChanged = true;
         }
+        // Expanding (clicking the search bar) or collapsing only flips a flag, so rebuild the widgets when it changes.
+        boolean renderingItems = shouldRenderItems();
+        if (renderingItems != wasRenderingItems) {
+            wasRenderingItems = renderingItems;
+            hasChanged = true;
+        }
         if (!hasChanged) {
             if (progressBarButton != null && !shownProgress.equals(getProgressText())) {
                 shownProgress = getProgressText();
@@ -115,19 +122,19 @@ public class InventoryOverlay {
         }
         hasChanged = false;
         progressBarButton = null;
-        Screens.getButtons(screen).clear();
-        Screens.getButtons(screen).addAll(preExistingButtons);
-        Screens.getButtons(screen).add(searchTextFieldWidget);
-        Screens.getButtons(screen).add(searchLoreCheckbox);
+        Screens.getWidgets(screen).clear();
+        Screens.getWidgets(screen).addAll(preExistingButtons);
+        Screens.getWidgets(screen).add(searchTextFieldWidget);
+        Screens.getWidgets(screen).add(searchLoreCheckbox);
         if (shouldRenderItems()) {
             if (fetching) {
                 shownProgress = getProgressText();
                 progressBarButton = new RegularButtonWidget(scaledWidth / 2 - overlayWidth / 2, 0, overlayWidth, 20, Component.nullToEmpty(shownProgress), Component.nullToEmpty("The first load takes a while due to API limitations."), button -> {});
-                Screens.getButtons(screen).add(progressBarButton);
+                Screens.getWidgets(screen).add(progressBarButton);
             }
             if (items == null) {
                 if (!fetching) {
-                    Screens.getButtons(screen).add(new RegularButtonWidget(startX, 0, overlayWidth, 20, Component.nullToEmpty("Error fetching items"), Component.nullToEmpty("Click here to retry"), button -> {
+                    Screens.getWidgets(screen).add(new RegularButtonWidget(startX, 0, overlayWidth, 20, Component.nullToEmpty("Error fetching items"), Component.nullToEmpty("Click here to retry"), button -> {
                         button.setMessage(Component.nullToEmpty("Retrying..."));
                         // The new data is picked up by the item check at the top of redraw() once it's built
                         ItemsDataHandler.updateItemsFromAPI(stringWynnItemMap -> hasChanged = true);
@@ -138,11 +145,11 @@ public class InventoryOverlay {
             final int itemsPerRow = overlayWidth / slotSize;
             List<Pair<ItemStack, WynnItem>> filteredItems = getFilteredItems();
             updatePageCounts(filteredItems.size());
-            Screens.getButtons(screen).add(getCollapseButton());
-            Screens.getButtons(screen).add(getPrevButton());
-            Screens.getButtons(screen).add(getPageDisplayButton());
-            Screens.getButtons(screen).add(getNextButton());
-            Screens.getButtons(screen).addAll(getFilterButtons());
+            Screens.getWidgets(screen).add(getCollapseButton());
+            Screens.getWidgets(screen).add(getPrevButton());
+            Screens.getWidgets(screen).add(getPageDisplayButton());
+            Screens.getWidgets(screen).add(getNextButton());
+            Screens.getWidgets(screen).addAll(getFilterButtons());
             final int itemsPerPage = getItemsPerPage();
             List<Pair<ItemStack, WynnItem>> currentPageItems = filteredItems.subList((currentPage - 1) * itemsPerPage, Math.min(currentPage * itemsPerPage, filteredItems.size()));
             for (int i = 0; i < currentPageItems.size(); i++) {
@@ -150,7 +157,7 @@ public class InventoryOverlay {
                 WynnItem wynnItem = currentPageItems.get(i).getB();
                 int x = startX + slotSize * (i % itemsPerRow);
                 int y = pageControlHeight + (i / itemsPerRow) * slotSize;
-                Screens.getButtons(screen).add(new ItemButtonWidget(x, y, slotSize, itemStack, wynnItem));
+                Screens.getWidgets(screen).add(new ItemButtonWidget(x, y, slotSize, itemStack, wynnItem));
             }
         } else if (items != null) {
             updatePageCounts(items.size());
@@ -178,7 +185,7 @@ public class InventoryOverlay {
         return InteractionResult.SUCCESS;
     }
 
-    public void renderBackground(GuiGraphics drawContext) {
+    public void renderBackground(GuiGraphicsExtractor drawContext) {
         final int backgroundColor = new Color(0, 0, 0, 150).getRGB();
         drawContext.fill(startX, 0, scaledWidth, scaledHeight, backgroundColor);
     }

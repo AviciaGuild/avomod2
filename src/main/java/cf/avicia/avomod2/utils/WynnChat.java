@@ -76,7 +76,7 @@ public final class WynnChat {
     /** The first BMP private-use glyph in the message's chat/prefix part, or 0 if there is none. */
     public static char badgeGlyph(Component message) {
         if (message == null) return 0;
-        Optional<Character> found = message.visit((style, string) -> {
+        Optional<Character> found = message.visitUnbounded((style, string) -> {
             if (!isFont(style, PREFIX_FONT)) return Optional.empty();
             for (int i = 0; i < string.length(); i++) {
                 char c = string.charAt(i);
@@ -91,7 +91,7 @@ public final class WynnChat {
     public static String defaultFontText(Component message) {
         if (message == null) return "";
         StringBuilder sb = new StringBuilder();
-        message.visit((style, string) -> {
+        message.visitUnbounded((style, string) -> {
             if (isDefaultFont(style)) sb.append(string);
             return Optional.empty();
         }, Style.EMPTY);

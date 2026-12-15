@@ -8,7 +8,7 @@ import cf.avicia.avomod2.client.locationselements.ElementGroup;
 import cf.avicia.avomod2.client.renderer.TerritoryOutlineRenderer;
 import cf.avicia.avomod2.inventoryoverlay.gui.RegularButtonWidget;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -45,25 +45,28 @@ public class LocationsGui extends Screen {
                 cf.avicia.avomod2.client.renderer.totem.TotemPreview.getElementsToDraw(cf.avicia.avomod2.client.renderer.totem.TotemPreview.sampleLines()),
                 cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.getElementsToDraw("§fNext: §bScared Eye §7· §e230m §f↗")
         );
-        Screens.getButtons(this).add(new ResetLocationsButton( this.width / 2 - 50, this.height - 30, 100, 20, "Reset to Defaults", this));
-        Screens.getButtons(this).add(new RegularButtonWidget(10, 10, 50, 20, Component.nullToEmpty("Configs"), button -> AvoMod2Client.screenToRender = new ConfigsGui()));
+        Screens.getWidgets(this).add(new ResetLocationsButton( this.width / 2 - 50, this.height - 30, 100, 20, "Reset to Defaults", this));
+        Screens.getWidgets(this).add(new RegularButtonWidget(10, 10, 50, 20, Component.nullToEmpty("Configs"), button -> AvoMod2Client.screenToRender = new ConfigsGui()));
         isOpen = true;
     }
 
     @Override
-    public void render(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor drawContext) {
+        int mouseX = drawContext.mouseX();
+        int mouseY = drawContext.mouseY();
+        float delta = drawContext.partialTicks();
 //        // Makes blur
-//        this.renderBackground(drawContext, mouseX, mouseY, delta);
+//        this.extractBackground(drawContext);
         drawContext.pose().pushMatrix();
         drawContext.pose().scale(2.0F, 2.0F, drawContext.pose());
-        drawContext.drawCenteredString(font, "AvoMod Locations", this.width / 4, 10, 0x1B33CF);
+        drawContext.centeredText(font, "AvoMod Locations", this.width / 4, 10, 0x1B33CF);
         drawContext.pose().popMatrix();
 
         if (items != null) {
             items.forEach(eg -> eg.drawGuiElement(drawContext));
         }
         for (Renderable drawable : this.renderables) {
-            drawable.render(drawContext, mouseX, mouseY, delta);
+            drawable.extractRenderState(drawContext);
         }
     }
 

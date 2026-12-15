@@ -10,7 +10,7 @@ import cf.avicia.avomod2.utils.Utils;
 import java.awt.*;
 import java.util.*;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionResult;
@@ -107,27 +107,27 @@ public class WarDPS {
         }
     }
 
-    public static void render(GuiGraphics drawContext) {
+    public static void render(GuiGraphicsExtractor drawContext) {
         if (System.currentTimeMillis() - lastTimeInWar < 2000) {
             getElementsToDraw(timeDisplay, ehpDisplay, lowerDpsDisplay, higherDpsDisplay).draw(drawContext);
         }
     }
 
     public static void warEnded(boolean warWon) {
-        Minecraft.getInstance().gui.getChat().addMessage(Component.nullToEmpty("§dTime in War: §b" +
+        Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.nullToEmpty("§dTime in War: §b" +
                 ((System.currentTimeMillis() - warStartTime) / 1000) + "s"));
-        Minecraft.getInstance().gui.getChat().addMessage(Component.nullToEmpty("§dAverage DPS: §b" +
+        Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.nullToEmpty("§dAverage DPS: §b" +
                 String.format("%,.0f", (warWon ? maxEhp : maxEhp - previousEhp) / ((System.currentTimeMillis() - firstDamageTime) / 1000f)).replace(" ", ",")));
         String[] statsSplit = initialStats.split(" - ");
         if (statsSplit.length >= 2) {
-            Minecraft.getInstance().gui.getChat().addMessage(Component.nullToEmpty("§dInitial Tower Stats: " +
+            Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.nullToEmpty("§dInitial Tower Stats: " +
                     String.join(" - ", Arrays.copyOfRange(statsSplit, 1, statsSplit.length))));
         }
 
         if (!warWon) {
             String[] latestStatsSplit = latestStats.split(" - ");
             if (latestStatsSplit.length >= 2) {
-                Minecraft.getInstance().gui.getChat().addMessage(Component.nullToEmpty("§dFinal Tower Stats: " +
+                Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.nullToEmpty("§dFinal Tower Stats: " +
                         String.join(" - ", Arrays.copyOfRange(latestStatsSplit, 1, latestStatsSplit.length))));
             }
         }
@@ -203,7 +203,7 @@ public class WarDPS {
         return message;
     }
 
-    public static InteractionResult onRenderBossBar(GuiGraphics drawContext, int x, int y, BossEvent bossBar) {
+    public static InteractionResult onRenderBossBar(GuiGraphicsExtractor drawContext, int x, int y, BossEvent bossBar) {
         try {
             String bossBarText = bossBar.getName().getString();
             String[] bossBarWords = bossBarText.split(" ");

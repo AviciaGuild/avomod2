@@ -51,7 +51,7 @@ public class AvoModClientGameTest implements FabricClientGameTest {
             ctx.takeScreenshot("01-title");
 
             try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
-                sp.getClientWorld().waitForChunksRender();
+                sp.getConnection().waitForChunksRender();
                 ctx.takeScreenshot("02-world");
 
                 // /am commands against the live official API (output checked via chat screenshot)
@@ -73,7 +73,7 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                     ctx.runOnClient(c -> ItemsDataHandler.isCurrentlyFetchingItemData = true);
                 }
                 String tag = simulated ? " [simulated]" : " [real]";
-                timedOpen(ctx, "LOADING open InventoryScreen" + tag, c -> c.setScreen(new InventoryScreen(c.player)));
+                timedOpen(ctx, "LOADING open InventoryScreen" + tag, c -> c.gui.setScreen(new InventoryScreen(c.player)));
                 ctx.waitForScreen(InventoryScreen.class);
                 waitForItemStacksBuilt(ctx);
                 measure(ctx, "LOADING inventory, collapsed" + tag);
@@ -98,7 +98,7 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 measure(ctx, "baseline after load (no screen)");
 
                 // --- Player inventory ---
-                timedOpen(ctx, "open InventoryScreen", c -> c.setScreen(new InventoryScreen(c.player)));
+                timedOpen(ctx, "open InventoryScreen", c -> c.gui.setScreen(new InventoryScreen(c.player)));
                 ctx.waitForScreen(InventoryScreen.class);
                 measure(ctx, "inventory, overlay collapsed");
                 ctx.takeScreenshot("03-inventory-collapsed");
@@ -110,7 +110,7 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 ctx.setScreen(() -> null);
                 ctx.waitTicks(5);
                 waitForItemStacksBuilt(ctx);
-                timedOpen(ctx, "re-open InventoryScreen", c -> c.setScreen(new InventoryScreen(c.player)));
+                timedOpen(ctx, "re-open InventoryScreen", c -> c.gui.setScreen(new InventoryScreen(c.player)));
                 ctx.waitForScreen(InventoryScreen.class);
                 ctx.setScreen(() -> null);
                 ctx.waitTicks(5);
@@ -175,7 +175,7 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 ctx.runOnClient(c -> cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.currentSearchText = "no item has this");
                 ctx.waitTicks(5);
                 double[] hover = ctx.computeOnClient(c -> {
-                    var screen = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) c.screen;
+                    var screen = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) c.gui.screen();
                     var slot = c.player.containerMenu.getSlot(10);
                     double scale = c.getWindow().getGuiScale();
                     return new double[]{(screen.leftPos + slot.x + 8) * scale, (screen.topPos + slot.y + 8) * scale};
@@ -215,7 +215,7 @@ public class AvoModClientGameTest implements FabricClientGameTest {
 
                 // Typing with lore search on: every keystroke re-filters the whole item overlay.
                 ctx.runOnClient(c -> cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.searchLore = true);
-                for (int i = 0; i < 12; i++) ctx.getInput().pressKey(org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE);
+                for (int i = 0; i < 12; i++) ctx.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_BACKSPACE);
                 ctx.waitTicks(5);
                 long typingStart = System.nanoTime();
                 for (char ch : "walk speed".toCharArray()) ctx.getInput().typeChars(String.valueOf(ch));
@@ -244,7 +244,7 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                     try {
                         var getter = cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay.class.getDeclaredMethod("filterScreen");
                         getter.setAccessible(true);
-                        ((cf.avicia.avomod2.inventoryoverlay.gui.ItemFilterGuiScreen) getter.invoke(null)).open(c.screen);
+                        ((cf.avicia.avomod2.inventoryoverlay.gui.ItemFilterGuiScreen) getter.invoke(null)).open(c.gui.screen());
                     } catch (ReflectiveOperationException e) {
                         throw new RuntimeException(e);
                     }
@@ -350,7 +350,7 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 if (previewSummary == null || !previewSummary.contains("Muddy Zombie")) throw new AssertionError("preview should count Muddy Zombie: " + previewSummary);
                 ctx.runOnClient(c -> cf.avicia.avomod2.client.renderer.totem.TotemPreview.toggle());
 
-                ctx.runOnClient(c -> c.gui.getChat().clearMessages(false));
+                ctx.runOnClient(c -> c.gui.hud.getChat().clearMessages(false));
                 // Territory border styles, from outside and inside a made-up territory in front of the player.
                 int[] here = ctx.computeOnClient(c -> new int[]{c.player.getBlockX(), c.player.getBlockZ()});
                 ctx.runOnClient(c -> {
@@ -411,7 +411,7 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 ctx.takeScreenshot("18-spawn-spots");
                 ctx.waitTicks(30); // let the 1 s screenshot shapes expire
                 // From above, to see the circles on the ground.
-                ctx.runOnClient(c -> { c.player.setXRot(12); c.gui.getChat().clearMessages(false); });
+                ctx.runOnClient(c -> { c.player.setXRot(12); c.gui.hud.getChat().clearMessages(false); });
                 ctx.waitTicks(2);
                 ctx.runOnClient(c -> drawShapesForScreenshot(c, () -> cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.render(null)));
                 ctx.waitTicks(1);
@@ -443,7 +443,7 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 sp.getServer().runCommand("tp @a " + (int) centre[0] + " -55 " + (int) (centre[1] - 300) + " 0 -5");
                 ctx.waitFor(c -> c.level.hasChunk((int) centre[0] >> 4, ((int) centre[1] - 300) >> 4), 400);
                 ctx.waitTicks(40);
-                ctx.runOnClient(c -> c.gui.getChat().clearMessages(false));
+                ctx.runOnClient(c -> c.gui.hud.getChat().clearMessages(false));
                 ctx.waitTicks(2);
                 ctx.takeScreenshot("19-real-spots-from-afar");
                 // South of the group, looking north (yaw 180): on the ground 60 blocks away, then 25 blocks up, 45 away.
@@ -451,7 +451,7 @@ public class AvoModClientGameTest implements FabricClientGameTest {
                 for (String[] v : views) {
                     sp.getServer().runCommand("tp @a " + (int) centre[0] + " " + v[1] + " " + (int) (centre[1] + Integer.parseInt(v[2])) + " 180 " + v[3]);
                     ctx.waitFor(c -> c.level.hasChunk((int) centre[0] >> 4, (int) centre[1] >> 4), 400);
-                    ctx.runOnClient(c -> { c.player.getAbilities().flying = true; c.player.setDeltaMovement(0, 0, 0); c.gui.getChat().clearMessages(false); });
+                    ctx.runOnClient(c -> { c.player.getAbilities().flying = true; c.player.setDeltaMovement(0, 0, 0); c.gui.hud.getChat().clearMessages(false); });
                     ctx.waitTicks(40);
                     ctx.runOnClient(c -> drawShapesForScreenshot(c, () -> cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.render(null)));
                     ctx.waitTicks(1);
@@ -530,7 +530,7 @@ public class AvoModClientGameTest implements FabricClientGameTest {
      */
     private static void drawShapesForScreenshot(Minecraft c, Runnable draw) {
         try {
-            var field = net.minecraft.client.renderer.LevelRenderer.class.getDeclaredField("gizmoCollector");
+            var field = net.minecraft.client.renderer.LevelRenderer.class.getDeclaredField("renderThreadGizmos");
             field.setAccessible(true);
             var target = (net.minecraft.gizmos.GizmoCollector) field.get(c.levelRenderer);
             net.minecraft.gizmos.GizmoCollector withLifespan = gizmo -> target.add(gizmo).persistForMillis(1000);
@@ -617,7 +617,7 @@ public class AvoModClientGameTest implements FabricClientGameTest {
             return new double[]{(w / 2.0) * scale, (h - 11) * scale};
         });
         ctx.getInput().setCursorPos(pos[0], pos[1]);
-        ctx.getInput().pressMouse(0);
+        ctx.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
         ctx.waitTicks(5);
         boolean expanded = ctx.computeOnClient(c -> InventoryOverlay.isInteractedWith);
         if (!expanded) {

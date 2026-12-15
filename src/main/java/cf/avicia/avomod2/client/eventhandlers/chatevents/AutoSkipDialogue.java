@@ -6,10 +6,10 @@ import cf.avicia.avomod2.utils.WynnDialogue;
 import cf.avicia.avomod2.utils.WynnDialogue.Dialogue;
 import cf.avicia.avomod2.utils.WynnDialogue.Option;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.impl.client.keybinding.KeyBindingRegistryImpl;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import java.util.ArrayList;
@@ -57,7 +57,7 @@ public class AutoSkipDialogue {
 
     public static void initKeybind() {
         keyBinding = new KeyMapping("Toggle auto skip dialogue", InputConstants.KEY_PERIOD, AvoMod2Client.avomodCategory);
-        KeyBindingRegistryImpl.registerKeyBinding(keyBinding);
+        KeyMappingHelper.registerKeyMapping(keyBinding);
     }
 
     /** Old-style dialogue in chat. */
@@ -75,7 +75,7 @@ public class AutoSkipDialogue {
             boolean enabled = !ConfigsHandler.getConfigBoolean("skipDialogue");
             ConfigsHandler.updateConfigs("skipDialogue", enabled ? "Enabled" : "Disabled");
             pausedByPlayer = false;
-            client.gui.getChat().addMessage(Component.nullToEmpty(enabled ? "§7Auto dialogue skip §aEnabled" : "§7Auto dialogue skip §cDisabled"));
+            client.gui.hud.getChat().addClientSystemMessage(Component.nullToEmpty(enabled ? "§7Auto dialogue skip §aEnabled" : "§7Auto dialogue skip §cDisabled"));
         }
         tickSneak(client);
         // Real key presses increment the binding's press counter; our own setPressed() never does. Polling whether
@@ -83,8 +83,8 @@ public class AutoSkipDialogue {
         boolean sneakJustPressed = false;
         while (client.options.keyShift.consumeClick()) sneakJustPressed = true;
 
-        Optional<Dialogue> parsed = client.player == null || client.gui.overlayMessageTime <= 0
-                ? Optional.empty() : WynnDialogue.parse(client.gui.overlayMessageString);
+        Optional<Dialogue> parsed = client.player == null || client.gui.hud.overlayMessageTime <= 0
+                ? Optional.empty() : WynnDialogue.parse(client.gui.hud.overlayMessageString);
         if (parsed.isEmpty()) {
             if (dialogueOpen) onDialogueClosed();
             status = List.of();
@@ -263,13 +263,13 @@ public class AutoSkipDialogue {
      * Wynncraft resource pack relative to the bottom centre of the screen; its right edge is about 127 GUI units
      * right of centre (measured from a recording).
      */
-    public static void render(GuiGraphics context) {
+    public static void render(GuiGraphicsExtractor context) {
         if (status.isEmpty()) return;
         Minecraft client = Minecraft.getInstance();
         int left = context.guiWidth() / 2 + 133;
         int y = context.guiHeight() - 105;
         for (Component line : status) {
-            context.drawString(client.font, line, left, y, 0xFFFFFFFF);
+            context.text(client.font, line, left, y, 0xFFFFFFFF);
             y += client.font.lineHeight + 2;
         }
     }

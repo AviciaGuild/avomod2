@@ -2,7 +2,7 @@ package cf.avicia.avomod2.client.renderer.totem;
 
 import cf.avicia.avomod2.client.renderer.territoryhighlight.SurfaceHeights;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -82,8 +82,8 @@ public final class TotemHighlight {
                 .append(command(nearest ? "[Best nearby]" : "[Nearest group]", nearest ? "/am totem best" : "/am totem nearest", ChatFormatting.LIGHT_PURPLE))
                 .append(Component.literal(" "))
                 .append(command("[Clear]", "/am totem clear", ChatFormatting.RED));
-        client.player.displayClientMessage(message, false);
-        client.player.displayClientMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
+        client.player.sendSystemMessage(message);
+        client.player.sendSystemMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
                 .append(Component.literal("Purple ring").withStyle(ChatFormatting.LIGHT_PURPLE))
                 .append(Component.literal(" = totem range (20 blocks, like Wynncraft's own ring), ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal("green").withStyle(ChatFormatting.GREEN))
@@ -91,7 +91,7 @@ public final class TotemHighlight {
                 .append(Component.literal("red").withStyle(ChatFormatting.RED))
                 .append(Component.literal(" = more than 8 blocks above/below, ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal("orange").withStyle(ChatFormatting.GOLD))
-                .append(Component.literal(" = further away. Clears when your totem there expires (or /am totem clear).").withStyle(ChatFormatting.GRAY)), false);
+                .append(Component.literal(" = further away. Clears when your totem there expires (or /am totem clear).").withStyle(ChatFormatting.GRAY)));
     }
 
     /** Re-plans the current mob in the other mode (from the chat links / /am totem). False if nothing is shown. */
@@ -180,10 +180,10 @@ public final class TotemHighlight {
         if (!changed) return;
         int x = (int) Math.floor(newPlan.x()), z = (int) Math.floor(newPlan.z());
         cf.avicia.avomod2.utils.BeaconManager.setItemBeacon(new cf.avicia.avomod2.utils.Coordinates(x, 0, z), "Totem: " + mobName, 0);
-        client.player.displayClientMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
+        client.player.sendSystemMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
                 .append(Component.literal("Totem spot updated now that the area is loaded: ").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal(x + ", " + z).withStyle(ChatFormatting.AQUA))
-                .append(Component.literal("  covers " + newPlan.covered().size() + " spawn spot" + (newPlan.covered().size() == 1 ? "" : "s")).withStyle(ChatFormatting.GRAY)), false);
+                .append(Component.literal("  covers " + newPlan.covered().size() + " spawn spot" + (newPlan.covered().size() == 1 ? "" : "s")).withStyle(ChatFormatting.GRAY)));
     }
 
     private static void clearWithMessage(String message) {
@@ -191,8 +191,8 @@ public final class TotemHighlight {
         clear();
         Minecraft client = Minecraft.getInstance();
         if (client.player != null) {
-            client.player.displayClientMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
-                    .append(Component.literal(message).withStyle(ChatFormatting.GRAY)), false);
+            client.player.sendSystemMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
+                    .append(Component.literal(message).withStyle(ChatFormatting.GRAY)));
         }
     }
 
@@ -201,7 +201,7 @@ public final class TotemHighlight {
     }
 
     /** Called every frame (AFTER_ENTITIES, gizmos like the territory outline). */
-    public static void render(WorldRenderContext ctx) {
+    public static void render(LevelSubmitContext ctx) {
         Minecraft client = Minecraft.getInstance();
         ClientLevel world = client.level;
         if (plan == null || world == null || client.player == null) return;
@@ -235,7 +235,7 @@ public final class TotemHighlight {
      * The "Place Mob Totem here" label. Called BEFORE_ENTITIES: text goes through the render command queue, which is
      * drawn with the entities (submitting it afterwards is too late).
      */
-    public static void renderLabel(WorldRenderContext ctx) {
+    public static void renderLabel(LevelSubmitContext ctx) {
         Minecraft client = Minecraft.getInstance();
         ClientLevel world = client.level;
         if (plan == null || world == null || client.player == null) return;
@@ -385,15 +385,15 @@ public final class TotemHighlight {
         return out;
     }
 
-    public static void label(WorldRenderContext ctx, double x, double y, double z, List<Component> lines, boolean grow) {
+    public static void label(LevelSubmitContext ctx, double x, double y, double z, List<Component> lines, boolean grow) {
         Minecraft client = Minecraft.getInstance();
-        Camera camera = ctx.gameRenderer().getMainCamera();
-        if (ctx.commandQueue() == null) return;
-        PoseStack matrices = ctx.matrices();
+        Camera camera = ctx.gameRenderer().mainCamera();
+        if (ctx.submitNodeCollector() == null) return;
+        PoseStack matrices = ctx.poseStack();
         Vec3 cam = camera.position();
         matrices.pushPose();
         matrices.translate(x - cam.x, y - cam.y, z - cam.z);
-        matrices.mulPose(camera.rotation());
+        matrices.rotate(camera.rotation());
         double distance = Math.hypot(x - cam.x, z - cam.z);
         // Same size as the beacon label; the main label grows with distance so it stays readable.
         float scale = (float) ((grow ? 0.05 : 0.035) * Math.max(1, distance / 12));
@@ -402,7 +402,7 @@ public final class TotemHighlight {
         int fullBright = 0xF000F0, background = 0x40000000;
         float lineY = -10f * (lines.size() - 1);
         for (Component line : lines) {
-            ctx.commandQueue().submitText(matrices, -textRenderer.width(line) / 2f, lineY, line.getVisualOrderText(), false,
+            ctx.submitNodeCollector().submitText(matrices, -textRenderer.width(line) / 2f, lineY, line.getVisualOrderText(), false,
                     Font.DisplayMode.SEE_THROUGH, fullBright, 0xFFFFFFFF, background, 0);
             lineY += 10f;
         }

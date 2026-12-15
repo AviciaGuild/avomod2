@@ -1,7 +1,7 @@
 package cf.avicia.avomod2.client.locationselements;
 
 import java.awt.*;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class RectangleElement extends Element {
     private float width, height;
@@ -16,7 +16,7 @@ public class RectangleElement extends Element {
         this(x, y, width, height, 1F, color);
     }
 
-    public void draw(GuiGraphics drawContext) {
+    public void draw(GuiGraphicsExtractor drawContext) {
         drawContext.pose().pushMatrix();
         drawContext.pose().scale(scale, scale, drawContext.pose());
         drawContext.fill((int) x, (int) y, (int) (x + width), (int) (y + height), color.getRGB());

@@ -72,7 +72,7 @@ public final class TerritoryFloorPainter {
 
     /** Draws the built shapes that are inside the camera's view cone. */
     private static void draw(Minecraft client) {
-        Camera camera = client.gameRenderer.getMainCamera();
+        Camera camera = client.gameRenderer.mainCamera();
         Vec3 cam = camera.position();
         Vec3 look = Vec3.directionFromRotation(camera.xRot(), camera.yRot());
         double aspect = (double) client.getWindow().getWidth() / Math.max(1, client.getWindow().getHeight());

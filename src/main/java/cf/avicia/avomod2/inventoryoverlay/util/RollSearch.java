@@ -148,7 +148,7 @@ public final class RollSearch {
     /** The coloured fill level (0-35) of the line's roll meter; empty for stats without a roll (e.g. fixed ones). */
     static OptionalInt meterLevel(Component line) {
         int[] level = {-1};
-        line.visit((style, string) -> {
+        line.visitUnbounded((style, string) -> {
             if (isMeterFont(style) && !BACKGROUND.equals(style.getColor())) {
                 for (int i = 0; i < string.length(); i++) {
                     char c = string.charAt(i);

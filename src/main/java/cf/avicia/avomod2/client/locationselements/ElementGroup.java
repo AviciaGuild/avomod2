@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class ElementGroup {
     private final List<Element> elementsList;
@@ -24,13 +24,13 @@ public class ElementGroup {
         updateAlignment();
     }
 
-    public void draw(GuiGraphics drawContext) {
+    public void draw(GuiGraphicsExtractor drawContext) {
         if (!LocationsGui.isOpen()) {
             elementsList.forEach(e -> e.draw(drawContext));
         }
     }
 
-    public void drawGuiElement(GuiGraphics drawContext) {
+    public void drawGuiElement(GuiGraphicsExtractor drawContext) {
         elementsList.forEach(e -> e.draw(drawContext));
     }
 

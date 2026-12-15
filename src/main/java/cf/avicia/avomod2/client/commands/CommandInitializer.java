@@ -2,7 +2,7 @@ package cf.avicia.avomod2.client.commands;
 
 import cf.avicia.avomod2.client.commands.subcommands.*;
 import com.mojang.brigadier.tree.LiteralCommandNode;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.network.chat.Component;
@@ -13,7 +13,7 @@ public class CommandInitializer {
     public static void initializeCommands() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             avomodCommand = dispatcher.register(
-                    ClientCommandManager.literal("avomod")
+                    ClientCommands.literal("avomod")
                             .then(PlayerGuildCommand.command("playerguild"))
                             .then(PlayerGuildCommand.command("pg"))
                             .then(OnlineMembersCommand.command("onlinemembers"))
@@ -45,7 +45,7 @@ public class CommandInitializer {
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             dispatcher.register(
-                    ClientCommandManager.literal("am").redirect(avomodCommand).executes(context -> {
+                    ClientCommands.literal("am").redirect(avomodCommand).executes(context -> {
                         context.getSource().sendFeedback(Component.literal("Command for AvoMod2"));
                         return 0;
                     })

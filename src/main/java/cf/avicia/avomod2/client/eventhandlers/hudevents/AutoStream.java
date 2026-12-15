@@ -2,7 +2,7 @@ package cf.avicia.avomod2.client.eventhandlers.hudevents;
 
 import cf.avicia.avomod2.utils.Utils;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionResult;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
@@ -12,7 +12,7 @@ public class AutoStream {
     private static long lastObservedStreamerMode = 0;
     private static Thread thread = null;
 
-    public static InteractionResult onRenderBossBar(GuiGraphics drawContext, int x, int y, BossEvent bossBar) {
+    public static InteractionResult onRenderBossBar(GuiGraphicsExtractor drawContext, int x, int y, BossEvent bossBar) {
         if (ConfigsHandler.getConfigBoolean("autoStream")) {
             String bossBarText = bossBar.getName().getString();
             if (bossBarText != null) {

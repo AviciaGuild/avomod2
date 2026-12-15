@@ -1,12 +1,13 @@
 package cf.avicia.avomod2.inventoryoverlay.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import cf.avicia.avomod2.inventoryoverlay.item.WynnItem;
 import cf.avicia.avomod2.inventoryoverlay.util.InventoryOverlayUtils;
 import cf.avicia.avomod2.utils.Utils;
 import java.util.List;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.InputWithModifiers;
@@ -28,16 +29,16 @@ public class ItemButtonWidget extends Button {
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         if (this.active && this.visible && this.isMouseOver(click.x(), click.y())) {
             this.playDownSound(Minecraft.getInstance().getSoundManager());
-            Screen currentScreen = Minecraft.getInstance().screen;
+            Screen currentScreen = Minecraft.getInstance().gui.screen();
             if (currentScreen == null) {
                 return false; // This should never happen
             }
-            if (click.button() == 1) {
+            if (click.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
                 InventoryOverlayUtils.openWikiURL(wynnItem, currentScreen);
-            } else if (click.button() == 0) {
+            } else if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                 if (!(currentScreen instanceof ObtainingInfoScreen)) {
                     // Don't allow opening info screens inside of info screens
-                    Minecraft.getInstance().setScreen(new ObtainingInfoScreen(currentScreen, wynnItem, item));
+                    Minecraft.getInstance().gui.setScreen(new ObtainingInfoScreen(currentScreen, wynnItem, item));
                 }
             }
         }
@@ -45,7 +46,10 @@ public class ItemButtonWidget extends Button {
     }
 
     @Override
-    protected void renderContents(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+    protected void extractContents(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float deltaTicks = context.partialTicks();
         try {
             int minX = getX();
             int minY = getY();
@@ -59,14 +63,14 @@ public class ItemButtonWidget extends Button {
             context.pose().pushMatrix();
     //        context.getMatrices().translate(0.0, 0.0, 160F);
             context.fill(minX, minY, maxX, maxY, fillOpacity | wynnItem.getBackgroundColor());
-            context.hLine(minX, maxX, minY, outlineColor);
-            context.hLine(minX, maxX, maxY, outlineColor);
-            context.vLine(minX, minY, maxY, outlineColor);
-            context.vLine(maxX, minY, maxY, outlineColor);
+            context.horizontalLine(minX, maxX, minY, outlineColor);
+            context.horizontalLine(minX, maxX, maxY, outlineColor);
+            context.verticalLine(minX, minY, maxY, outlineColor);
+            context.verticalLine(maxX, minY, maxY, outlineColor);
 
-            context.renderItem(item, minX + 2, minY + 2);
+            context.item(item, minX + 2, minY + 2);
             context.pose().popMatrix();
-            if (isHovered() && Minecraft.getInstance().screen != null) {
+            if (isHovered() && Minecraft.getInstance().gui.screen() != null) {
                 Stream<net.minecraft.network.chat.Component> infoTooltip = Utils.isShiftDown() ? Stream.of(net.minecraft.network.chat.Component.empty(), net.minecraft.network.chat.Component.nullToEmpty("§7Left-click for Drop Info"), net.minecraft.network.chat.Component.nullToEmpty("§7Right-click to Open Wiki")) : Stream.of(net.minecraft.network.chat.Component.empty(), net.minecraft.network.chat.Component.nullToEmpty("§7Hold SHIFT for Hints"));
                 List<net.minecraft.network.chat.Component> tooltip = Stream.concat(Stream.concat(Stream.of(net.minecraft.network.chat.Component.translationArg(item.getHoverName())), wynnItem.getLore().stream()), infoTooltip).toList();
                 context.setComponentTooltipForNextFrame(Minecraft.getInstance().font, tooltip, mouseX, mouseY);

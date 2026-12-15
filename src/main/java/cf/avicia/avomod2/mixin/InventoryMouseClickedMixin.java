@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -18,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(AbstractContainerScreen.class)
 public abstract class InventoryMouseClickedMixin<T extends AbstractContainerMenu> extends Screen implements MenuAccess<T> {
-    @Shadow @Nullable protected abstract Slot getHoveredSlot(double x, double y);
+    @Shadow protected abstract @Nullable SlotWidget getHoveredSlot();
 
     @Shadow public abstract T getMenu();
 
@@ -30,7 +31,7 @@ public abstract class InventoryMouseClickedMixin<T extends AbstractContainerMenu
             at = @At("HEAD"), cancellable = true)
     private void mouseClicked(MouseButtonEvent click, boolean doubled, CallbackInfoReturnable<Boolean> cir) {
         try {
-            InteractionResult result = InventoryMouseClickedCallback.EVENT.invoker().mouseClicked(click.x(), click.y(), click.button(), this.getHoveredSlot(click.x(), click.y()), this.getMenu());
+            InteractionResult result = InventoryMouseClickedCallback.EVENT.invoker().mouseClicked(click.x(), click.y(), click.button(), hoveredSlot(), this.getMenu());
             if (result == InteractionResult.FAIL) {
                 cir.cancel();
             }
@@ -39,4 +40,9 @@ public abstract class InventoryMouseClickedMixin<T extends AbstractContainerMenu
         }
     }
 
+
+    private @Nullable Slot hoveredSlot() {
+        SlotWidget widget = this.getHoveredSlot();
+        return widget == null ? null : widget.slot();
+    }
 }

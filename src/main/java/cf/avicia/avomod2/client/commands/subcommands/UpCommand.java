@@ -6,7 +6,7 @@ import cf.avicia.avomod2.webrequests.aviciaapi.UpTimes;
 import com.google.gson.JsonElement;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
@@ -19,8 +19,8 @@ public class UpCommand {
     private static final int DEFAULT_LIST_AMOUNT = 5;
 
     public static LiteralArgumentBuilder<FabricClientCommandSource> command(String commandName) {
-        return ClientCommandManager.literal(commandName)
-                .then(ClientCommandManager.argument("amount", word()).executes(context -> {
+        return ClientCommands.literal(commandName)
+                .then(ClientCommands.argument("amount", word()).executes(context -> {
                     try {
                         int amount = Integer.parseInt(getString(context, "amount"));
                         sendWorldAges(context, amount);
@@ -28,7 +28,7 @@ public class UpCommand {
                         CommandFeedback.send(context, Component.nullToEmpty("§cInvalid amount entered"));
                     }
                     return 0;
-                }).then(ClientCommandManager.argument("minAge", word()).executes(context -> {
+                }).then(ClientCommands.argument("minAge", word()).executes(context -> {
                     try {
                         int minAge = Integer.parseInt(getString(context, "minAge"));
                         int amount = Integer.parseInt(getString(context, "amount"));

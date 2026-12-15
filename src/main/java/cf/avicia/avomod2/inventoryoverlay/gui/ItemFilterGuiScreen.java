@@ -5,7 +5,7 @@ import cf.avicia.avomod2.inventoryoverlay.util.Filter;
 import cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -50,7 +50,7 @@ public class ItemFilterGuiScreen extends Screen {
 
     public void open(Screen previousScreen) {
         this.previousScreen = previousScreen;
-        Minecraft.getInstance().setScreen(this);
+        Minecraft.getInstance().gui.setScreen(this);
         postInit();
     }
 
@@ -60,8 +60,8 @@ public class ItemFilterGuiScreen extends Screen {
         levelMinField.setTooltip(Tooltip.create(Component.nullToEmpty("Minimum")));
         NumberTextFieldWidget levelMaxField = new NumberTextFieldWidget(font, 155, 5, 30, 20, levelMax, integer -> levelMax = integer);
         levelMaxField.setTooltip(Tooltip.create(Component.nullToEmpty("Maximum")));
-        Screens.getButtons(this).add(levelMinField);
-        Screens.getButtons(this).add(levelMaxField);
+        Screens.getWidgets(this).add(levelMinField);
+        Screens.getWidgets(this).add(levelMaxField);
         addFilterButton = Button.builder(Component.literal("Add New Filter"), (button) -> {
             int index = filterListOption.size();
 
@@ -146,17 +146,20 @@ public class ItemFilterGuiScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-//        this.renderBackground(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
+        super.extractRenderState(context);
+//        this.extractBackground(context);
 
         // draw filter buttons and stuff
         boolean anyOpen = false;
         for (DropdownWidget o : filterListOption) if (o.willClick(mouseX, mouseY)) anyOpen = true;
         if (anyOpen) {
-            addFilterButton.render(context, 0, 0, delta); // funny band-aid fix for rendering white outline while in dropdown menu
+            addFilterButton.extractRenderState(context); // funny band-aid fix for rendering white outline while in dropdown menu
         } else {
-            addFilterButton.render(context, mouseX, mouseY, delta);
+            addFilterButton.extractRenderState(context);
         }
 
         for (DropdownWidget o : filterListOption) {
@@ -168,14 +171,14 @@ public class ItemFilterGuiScreen extends Screen {
         }
         for (EditBox c : filterListConstant) {
             if ((filterListOption.get(filterListConstant.indexOf(c)).getLastChoice().equals("identification") || filterListOption.get(filterListConstant.indexOf(c)).getLastChoice().equals("base")) && !(itemFilters.get(filterListConstant.indexOf(c)).comparator.ordinal() <= Comparator.NOT_EXISTS.ordinal()))
-                c.render(context, mouseX, mouseY, delta);
+                c.extractRenderState(context);
         }
         for (Button c : filterListComparator) {
             if (!filterListOption.get(filterListComparator.indexOf(c)).getLastChoice().isEmpty())
-                c.render(context, mouseX, mouseY, delta);
+                c.extractRenderState(context);
         }
-        filterListDelete.forEach(i -> i.render(context, mouseX, mouseY, delta));
-        //filterListDuplicate.forEach(i -> i.render(context, mouseX, mouseY, delta));
+        filterListDelete.forEach(i -> i.extractRenderState(context));
+        //filterListDuplicate.forEach(i -> i.extractRenderState(context));
 
         for (DropdownWidget o : filterListOption) {
             o.renderDropdown(context, mouseX, mouseY, delta);
@@ -189,19 +192,19 @@ public class ItemFilterGuiScreen extends Screen {
         context.pose().pushMatrix();
 //        context.getMatrices().translate(0, 0, 110);
 //        context.fill(0, 0, width, labelMenuHeight, 0xFF555555);
-        context.hLine(0, width, labelMenuHeight, 0xFFFFFFFF);
-        context.drawCenteredString(font, Component.literal("Item Filters").setStyle(Style.EMPTY.withBold(true)), width / 2, (labelMenuHeight - font.lineHeight) / 2, 0xFFFFAA00);
-        context.drawString(font, Component.nullToEmpty("Level Range"), 50, (labelMenuHeight - font.lineHeight) / 2 + 1, 0xFFFFFFFF);
-        context.drawString(font, Component.nullToEmpty("-"), 148, (labelMenuHeight - font.lineHeight) / 2 + 1, 0xFFFFFFFF);
+        context.horizontalLine(0, width, labelMenuHeight, 0xFFFFFFFF);
+        context.centeredText(font, Component.literal("Item Filters").setStyle(Style.EMPTY.withBold(true)), width / 2, (labelMenuHeight - font.lineHeight) / 2, 0xFFFFAA00);
+        context.text(font, Component.nullToEmpty("Level Range"), 50, (labelMenuHeight - font.lineHeight) / 2 + 1, 0xFFFFFFFF);
+        context.text(font, Component.nullToEmpty("-"), 148, (labelMenuHeight - font.lineHeight) / 2 + 1, 0xFFFFFFFF);
         context.pose().popMatrix();
 
         // draw gui elements
         context.pose().pushMatrix();
 //        context.getMatrices().translate(0, 0, 110);
-        backButton.render(context, mouseX, mouseY, delta);
+        backButton.extractRenderState(context);
         context.pose().popMatrix();
 
-//        super.render(context, mouseX, mouseY, delta);
+//        super.extractRenderState(context);
 
     }
 
@@ -296,7 +299,7 @@ public class ItemFilterGuiScreen extends Screen {
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().setScreen(previousScreen);
+        Minecraft.getInstance().gui.setScreen(previousScreen);
     }
 
     @Override

@@ -46,7 +46,7 @@ class ReadableMobHealthTest {
     }
 
     private static String fontOf(Component text, String glyph) {
-        return text.visit((style, s) -> s.contains(glyph) && style.getFont() instanceof FontDescription.Resource f
+        return text.visitUnbounded((style, s) -> s.contains(glyph) && style.getFont() instanceof FontDescription.Resource f
                 ? Optional.of(f.id().toString()) : Optional.<String>empty(), Style.EMPTY).orElse(null);
     }
 

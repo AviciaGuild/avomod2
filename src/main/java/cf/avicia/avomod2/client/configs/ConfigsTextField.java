@@ -3,7 +3,7 @@ package cf.avicia.avomod2.client.configs;
 import java.awt.*;
 import java.util.regex.Pattern;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 
@@ -21,7 +21,10 @@ public class ConfigsTextField extends EditBox {
     }
 
     @Override
-    public void renderWidget(GuiGraphics drawContext, int mouseX, int mouseY, float delta) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor drawContext) {
+        int mouseX = drawContext.mouseX();
+        int mouseY = drawContext.mouseY();
+        float delta = drawContext.partialTicks();
         if (Pattern.matches(this.finalValidation, this.getValue())) {
             borderColor = new Color(0, 255, 0, 200);
         } else {
@@ -33,7 +36,7 @@ public class ConfigsTextField extends EditBox {
         drawContext.fill(modifiedX - 1, modifiedY - 1, modifiedX + this.width + 1, modifiedY + this.height + 1, borderColor.getRGB());
         drawContext.fill(modifiedX, modifiedY, modifiedX + this.width, modifiedY + this.height, -16777216);
 
-        super.renderWidget(drawContext, mouseX, mouseY, delta);
+        super.extractWidgetRenderState(drawContext);
     }
 
     @Override

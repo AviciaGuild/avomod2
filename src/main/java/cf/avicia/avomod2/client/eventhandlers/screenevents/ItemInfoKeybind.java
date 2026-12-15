@@ -8,7 +8,7 @@ import cf.avicia.avomod2.utils.Utils;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
-import net.fabricmc.fabric.impl.client.keybinding.KeyBindingRegistryImpl;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -28,14 +28,15 @@ public class ItemInfoKeybind {
 
     public static void init() {
         keyBinding = new KeyMapping("Item info for the hovered item", InputConstants.KEY_N, AvoMod2Client.avomodCategory);
-        KeyBindingRegistryImpl.registerKeyBinding(keyBinding);
+        KeyMappingHelper.registerKeyMapping(keyBinding);
         // Key bindings don't fire while a screen is open, so listen inside inventory screens. Before the screen handles
         // the key, so other mods' screens can't swallow it; ignored while typing in a text field.
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!(screen instanceof AbstractContainerScreen<?> handled)) return;
             ScreenKeyboardEvents.beforeKeyPress(screen).register((s, key) -> {
                 if (s.getFocused() instanceof EditBox || !keyBinding.matches(key)) return;
-                Slot slot = handled.hoveredSlot;
+                var hovered = handled.getHoveredSlot();
+                Slot slot = hovered == null ? null : hovered.slot();
                 if (slot != null && slot.hasItem()) open(handled, slot.getItem());
             });
         });
@@ -48,12 +49,12 @@ public class ItemInfoKeybind {
         WynnItem wynnItem = items == null ? null : items.get(name);
         if (wynnItem == null) {
             if (client.player != null) {
-                client.player.displayClientMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
-                        .append(Component.literal("No item info for \"" + name + "\"").withStyle(ChatFormatting.GRAY)), false);
+                client.player.sendSystemMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
+                        .append(Component.literal("No item info for \"" + name + "\"").withStyle(ChatFormatting.GRAY)));
             }
             return;
         }
-        client.setScreen(new ObtainingInfoScreen(screen, wynnItem, stack));
+        client.gui.setScreen(new ObtainingInfoScreen(screen, wynnItem, stack));
     }
 
     /** The plain item name as the item database knows it: no glyphs, colours, "Shiny"/"Unidentified" or tier stars. */

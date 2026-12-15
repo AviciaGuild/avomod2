@@ -4,7 +4,7 @@ import cf.avicia.avomod2.client.configs.ConfigsHandler;
 import cf.avicia.avomod2.utils.MessageType;
 import cf.avicia.avomod2.utils.Utils;
 import java.util.List;
-import net.minecraft.client.GuiMessage;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.network.chat.Component;
@@ -17,7 +17,7 @@ public class StackDuplicateMessages {
     public static Component onMessage(Component message) {
         if (!ConfigsHandler.getConfigBoolean("stackDuplicateMessages")) return message;
         try {
-            ChatComponent chatHud = Minecraft.getInstance().gui.getChat();
+            ChatComponent chatHud = Minecraft.getInstance().gui.hud.getChat();
             List<GuiMessage.Line> visibleMessages = chatHud.trimmedMessages;
             List<GuiMessage> messages = chatHud.allMessages;
             if (messages.isEmpty()) {
@@ -32,7 +32,7 @@ public class StackDuplicateMessages {
 
             String mostRecentMessage = Utils.getChatMessageWithOnlyMessage(messages.getFirst().content());
             String newMessage = Utils.getChatMessageWithOnlyMessage(message);
-            if (newMessage.equals(mostRecentMessage) && Minecraft.getInstance().gui.getGuiTicks() == messages.getFirst().addedTime()) {
+            if (newMessage.equals(mostRecentMessage) && Minecraft.getInstance().gui.hud.getGuiTicks() == messages.getFirst().addedTime()) {
                 // Allow duplicates created at the exact same time to not break Wynntils chat tabs.
                 // The chat tabs call ChatHud's addMessage twice at the same time for it to appear in two tabs,
                 // for this mod however they look like distinct messages, so I make the assumption here that two

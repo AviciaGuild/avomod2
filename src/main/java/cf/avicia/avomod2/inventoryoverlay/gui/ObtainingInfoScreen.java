@@ -1,5 +1,6 @@
 package cf.avicia.avomod2.inventoryoverlay.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import cf.avicia.avomod2.client.commands.subcommands.BeaconCommand;
 import cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots;
 import cf.avicia.avomod2.client.renderer.totem.TotemHighlight;
@@ -23,7 +24,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.locale.Language;
@@ -384,7 +385,7 @@ public class ObtainingInfoScreen extends Screen {
     private static void chat(Component message) {
         Minecraft client = Minecraft.getInstance();
         if (client.player != null) {
-            client.player.displayClientMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA).append(message), false);
+            client.player.sendSystemMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA).append(message));
         }
     }
 
@@ -407,25 +408,31 @@ public class ObtainingInfoScreen extends Screen {
     // ------------------------------------------------------------------------------------------------- drawing
 
     @Override
-    public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        super.renderBackground(context, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
+        super.extractBackground(context);
         // Drawn here, on its own layer below render(), so text and links can never end up underneath it.
         int border = 0xFF000000 | wynnItem.getBackgroundColor();
         context.fill(panelX, panelY, panelX + PANEL_WIDTH, panelY + panelHeight, BACKGROUND);
-        context.renderOutline(panelX, panelY, PANEL_WIDTH, panelHeight, border);
-        context.hLine(panelX + PADDING, panelX + PANEL_WIDTH - PADDING - 1, panelY + HEADER_HEIGHT, 0x40FFFFFF);
+        context.outline(panelX, panelY, PANEL_WIDTH, panelHeight, border);
+        context.horizontalLine(panelX + PADDING, panelX + PANEL_WIDTH - PADDING - 1, panelY + HEADER_HEIGHT, 0x40FFFFFF);
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
+        float delta = context.partialTicks();
+        super.extractRenderState(context);
         hitboxes.clear();
 
         // Header: icon, name, summary, and links on the right.
-        context.renderItem(itemStack, panelX + PADDING, panelY + PADDING + 2);
+        context.item(itemStack, panelX + PADDING, panelY + PADDING + 2);
         int textX = panelX + PADDING + 22;
-        context.drawString(font, wynnItem.getFormattedDisplayName(wynnItem.name), textX, panelY + PADDING, 0xFFFFFFFF);
-        context.drawString(font, fitted(subtitle(), panelX + PANEL_WIDTH - PADDING - textX), textX, panelY + PADDING + 12, LABEL_COLOR);
+        context.text(font, wynnItem.getFormattedDisplayName(wynnItem.name), textX, panelY + PADDING, 0xFFFFFFFF);
+        context.text(font, fitted(subtitle(), panelX + PANEL_WIDTH - PADDING - textX), textX, panelY + PADDING + 12, LABEL_COLOR);
         int right = panelX + PANEL_WIDTH - PADDING;
         right = drawLink(context, new Link("×", this::onClose), right, panelY + PADDING, mouseX, mouseY) - 8;
         drawLink(context, new Link("Wiki", () -> InventoryOverlayUtils.openWikiURL(wynnItem, this)), right, panelY + PADDING, mouseX, mouseY);
@@ -447,8 +454,8 @@ public class ObtainingInfoScreen extends Screen {
                 int trailingWidth = font.width(row.trailing());
                 FormattedCharSequence main = fitted(row.text(), available - trailingWidth);
                 int x = panelX + PADDING;
-                context.drawString(font, main, x, y + 2, TEXT_COLOR);
-                if (trailingWidth > 0) context.drawString(font, row.trailing(), x + font.width(main), y + 2, TEXT_COLOR);
+                context.text(font, main, x, y + 2, TEXT_COLOR);
+                if (trailingWidth > 0) context.text(font, row.trailing(), x + font.width(main), y + 2, TEXT_COLOR);
             }
             y += ROW_HEIGHT;
         }
@@ -464,7 +471,7 @@ public class ObtainingInfoScreen extends Screen {
     }
 
     /** Draws a link right-aligned at {@code right}, returns its left edge. Only clickable inside the visible area. */
-    private int drawLink(GuiGraphics context, Link link, int right, int y, int mouseX, int mouseY) {
+    private int drawLink(GuiGraphicsExtractor context, Link link, int right, int y, int mouseX, int mouseY) {
         int w = font.width(link.label());
         int x = right - w;
         boolean visible = y >= panelY && y + 9 <= panelY + panelHeight
@@ -472,7 +479,7 @@ public class ObtainingInfoScreen extends Screen {
         boolean hovered = visible && mouseX >= x - 1 && mouseX <= right + 1 && mouseY >= y - 1 && mouseY <= y + 9;
         MutableComponent text = Component.literal(link.label());
         if (hovered) text.withStyle(ChatFormatting.UNDERLINE);
-        context.drawString(font, text, x, y, hovered ? LINK_HOVER_COLOR : LINK_COLOR);
+        context.text(font, text, x, y, hovered ? LINK_HOVER_COLOR : LINK_COLOR);
         if (visible) hitboxes.add(new Hitbox(x - 1, y - 1, right + 1, y + 9, link.action()));
         return x;
     }
@@ -498,7 +505,7 @@ public class ObtainingInfoScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
-        if (click.button() == 0) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             for (Hitbox h : hitboxes) {
                 if (click.x() >= h.x1() && click.x() <= h.x2() && click.y() >= h.y1() && click.y() <= h.y2()) {
                     h.action().run();
@@ -522,7 +529,7 @@ public class ObtainingInfoScreen extends Screen {
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().setScreen(parentScreen);
+        Minecraft.getInstance().gui.setScreen(parentScreen);
     }
 
     @Override

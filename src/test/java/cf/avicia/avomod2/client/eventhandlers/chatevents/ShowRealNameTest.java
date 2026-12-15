@@ -52,7 +52,7 @@ class ShowRealNameTest {
     void customFontsSurvive() {
         // The guild rank pill is drawn in a custom font; rebuilding the message must keep it.
         Component result = ShowRealName.addRealName(chat.get("guild_item_share"));
-        boolean pillKept = result.visit((style, s) -> style.getFont() instanceof FontDescription.Resource f
+        boolean pillKept = result.visitUnbounded((style, s) -> style.getFont() instanceof FontDescription.Resource f
                 && f.id().toString().equals("minecraft:banner/pill") ? Optional.of(true) : Optional.<Boolean>empty(), Style.EMPTY).orElse(false);
         assertTrue(pillKept);
         assertTrue(result.getString().contains("(RealName2)"), result.getString());
