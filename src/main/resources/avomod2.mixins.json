@@ -9,7 +9,6 @@
   "client": [
     "BossBarMixin",
     "CancelContainerCloseMixin",
-    "ChatMouseClickedMixin",
     "ChatRenderMixin",
     "TextDisplayMixin",
     "InventoryMouseClickedMixin",

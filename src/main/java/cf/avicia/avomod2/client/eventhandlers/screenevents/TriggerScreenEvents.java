@@ -11,6 +11,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 
+import cf.avicia.avomod2.client.eventhandlers.chatclickedevents.ChatScreenClicks;
+
 public class TriggerScreenEvents {
 
     public static void afterInit(Minecraft client, Screen screen, int scaledWidth, int scaledHeight) {
@@ -21,6 +23,7 @@ public class TriggerScreenEvents {
         if (screen instanceof AbstractContainerScreen<?>) {
             InventoryRenderer.init(screen, scaledWidth, scaledHeight);
         }
+        ChatScreenClicks.register(screen);
         ScreenEvents.beforeExtract(screen).register((screen1, drawContext) -> TriggerScreenEvents.beforeRender(client, screen, scaledWidth, scaledHeight, screen1, drawContext, drawContext.mouseX(), drawContext.mouseY()));
         ScreenEvents.afterExtract(screen).register((screen1, drawContext) -> TriggerScreenEvents.afterRender(client, screen, scaledWidth, scaledHeight, screen1, drawContext, drawContext.mouseX(), drawContext.mouseY()));
     }
