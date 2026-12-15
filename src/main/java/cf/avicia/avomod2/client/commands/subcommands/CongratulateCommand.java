@@ -23,6 +23,8 @@ import static com.mojang.brigadier.arguments.StringArgumentType.word;
 public class CongratulateCommand {
 
     private static final List<String> congratulateWorthyPlayers = new ArrayList<>();
+    private static final String CLICK_TEXT = "Click to say Congratulations!";
+    private static final Pattern CONGRATS_PATTERN = Pattern.compile("\\[!] Congratulations to (?:.*\\((\\w+)\\)|(\\w+)) for reaching .+!");
 
     public static LiteralArgumentBuilder<FabricClientCommandSource> command(String commandName) {
         return ClientCommands.literal(commandName)
@@ -44,14 +46,16 @@ public class CongratulateCommand {
 
     public static Component onMessage(Component message) {
         if (ConfigsHandler.getConfigBoolean("clickToSayCongrats")) {
-            Pattern pattern = Pattern.compile("\\[!] Congratulations to (\\w+) for reaching .+!");
             String rawMessage = Utils.getUnformattedString(Utils.textWithoutTimeStamp(message).getString());
-            Matcher matcher = pattern.matcher(rawMessage);
+            // The same message can come through here twice (Wynntils re-adds it), so don't add a second link
+            if (rawMessage.contains(CLICK_TEXT)) return message;
+            Matcher matcher = CONGRATS_PATTERN.matcher(rawMessage);
             if (matcher.find()) {
-                String username = matcher.group(1);
-                congratulateWorthyPlayers.add(username);
+                // Nicknamed players show as "nick name(RealName)" after ShowRealName; the real name is the one to /msg
+                String username = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
+                if (!congratulateWorthyPlayers.contains(username)) congratulateWorthyPlayers.add(username);
                 String congratsCommand = String.format("/avomod congratulate %s", username);
-                MutableComponent congratulateMessage = Component.literal(" §b§nClick to say Congratulations!");
+                MutableComponent congratulateMessage = Component.literal(" §b§n" + CLICK_TEXT);
                 congratulateMessage.withStyle(congratulateMessage.getStyle()
                         .withClickEvent(new ClickEvent.RunCommand(congratsCommand))
                         .withHoverEvent(new HoverEvent.ShowText(Component.nullToEmpty(congratsCommand)))
