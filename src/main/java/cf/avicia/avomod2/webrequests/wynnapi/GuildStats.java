@@ -101,7 +101,7 @@ public class GuildStats {
         for (JsonElement jsonElement : members) {
             JsonObject memberData = jsonElement.getAsJsonObject();
             if (memberData.get("name").getAsString().equals(member)) {
-                return rankStars.get(memberData.get("rank").getAsString().toUpperCase()) + memberData.get("name").getAsString();
+                return rankStars.getOrDefault(memberData.get("rank").getAsString().toUpperCase(), "") + memberData.get("name").getAsString();
             }
         }
         return member;
@@ -117,10 +117,11 @@ public class GuildStats {
                 for (Map.Entry<String, JsonElement> member : rankMap.getValue().getAsJsonObject().entrySet()) {
                     JsonObject playerData = new JsonObject();
                     playerData.addProperty("name", member.getKey());
-                    playerData.addProperty("rank", rankMap.getKey());
                     for (Map.Entry<String, JsonElement> memberStat : member.getValue().getAsJsonObject().entrySet()) {
                         playerData.add(memberStat.getKey(), memberStat.getValue());
                     }
+                    // Set after the stats: the API's member entries carry their own "rank" (the account rank, e.g. "Player")
+                    playerData.addProperty("rank", rankMap.getKey());
                     guildMembers.add(playerData);
                 }
             }
