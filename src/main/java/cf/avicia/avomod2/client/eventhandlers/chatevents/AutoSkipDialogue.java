@@ -141,11 +141,13 @@ public class AutoSkipDialogue {
     static Decision decide(Dialogue dialogue, long countdownElapsedMs, boolean countdownRunning, long msSinceConfirm) {
         if (dialogue.hasOptions() && dialogue.canChooseOption()) {
             Optional<Option> required = dialogue.requiredOption();
-            if (dialogue.selectedIndex() < 0) {
-                return new Decision(Action.WAIT, lines("§aAuto-skip ▶ reading options"));
-            }
             boolean waitingForServer = msSinceConfirm >= 0 && msSinceConfirm < CONFIRM_RETRY_MS;
             if (required.isPresent()) {
+                if (dialogue.selectedIndex() < 0) {
+                    // Without the selection we can't tell which way to scroll, and confirming could pick wrong.
+                    return new Decision(Action.WAIT, lines("§eAuto-skip ⏸ can't read the selected option",
+                            "§7choose §d" + required.get().text() + "§7 yourself"));
+                }
                 int diff = dialogue.selectedIndex() - required.get().index();
                 if (diff == 0) {
                     List<Component> confirming = lines("§aAuto-skip ▶ confirming §d" + required.get().text() + (msSinceConfirm >= 0 ? "§a…" : ""), "§7(required option)");
@@ -154,7 +156,8 @@ public class AutoSkipDialogue {
                 return new Decision(diff > 0 ? Action.SCROLL_UP : Action.SCROLL_DOWN,
                         lines("§aAuto-skip ▶ selecting required option " + (diff > 0 ? "↑" : "↓"), "§7scroll or sneak to take over"));
             }
-            String picked = dialogue.selectedOption().map(Option::text).orElse("option");
+            // No required option: any choice is fine, so this works even when the selection couldn't be read.
+            String picked = dialogue.selectedOption().map(Option::text).orElse("the highlighted option");
             if (msSinceConfirm >= 0) {
                 // Already pressed confirm; keep showing the pick (no countdown restart) until the page changes.
                 return new Decision(waitingForServer ? Action.WAIT : Action.SNEAK, lines("§aAuto-skip ▶ picking §f" + picked + "§a…"));

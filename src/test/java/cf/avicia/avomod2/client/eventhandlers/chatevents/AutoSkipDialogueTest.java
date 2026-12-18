@@ -75,6 +75,27 @@ class AutoSkipDialogueTest {
         }
     }
 
+    /** Copy of a captured dialogue with every font id passed through {@code rename}. */
+    private static JsonElement withFonts(String name, java.util.function.UnaryOperator<String> rename) {
+        JsonElement copy = FIXTURES.get(name).deepCopy();
+        renameFonts(copy, rename);
+        return copy;
+    }
+
+    private static void renameFonts(JsonElement el, java.util.function.UnaryOperator<String> rename) {
+        if (el instanceof JsonArray arr) {
+            arr.forEach(e -> renameFonts(e, rename));
+        } else if (el instanceof JsonObject obj) {
+            if (obj.has("font")) obj.addProperty("font", rename.apply(obj.get("font").getAsString()));
+            if (obj.has("extra")) renameFonts(obj.get("extra"), rename);
+        }
+    }
+
+    /** Copy of a captured dialogue with the option markers removed, so the selection can't be read. */
+    private static Dialogue withoutMarkers(String name) {
+        return WynnDialogue.parse(text(withFonts(name, f -> f.endsWith("/choice") ? "minecraft:default" : f))).orElseThrow();
+    }
+
     // --- parsing ---
 
     @Test
@@ -183,5 +204,64 @@ class AutoSkipDialogueTest {
     void textPagesAreSkipped() {
         assertEquals(Action.SNEAK, AutoSkipDialogue.decide(dialogue("continue_page"), 0, false, -1).action());
         assertEquals(Action.SNEAK, AutoSkipDialogue.decide(dialogue("typing_confirm_no_options"), 0, false, -1).action());
+    }
+
+    // --- NPC dialogue (style/default fonts, December 18 captures) ---
+
+    @Test
+    void parsesNpcDialogueWithDefaultStyle() {
+        // Volgu, Overdue Package: "I'll have to think about it." (row 2) highlighted, required "Sure!" (row 3).
+        Dialogue other = dialogue("npc_two_options_other_selected");
+        assertTrue(other.body().startsWith("Will you please go down there"), other.body());
+        assertEquals("Sure!", other.requiredOption().orElseThrow().text());
+        assertEquals(3, other.requiredOption().orElseThrow().index());
+        assertEquals(2, other.selectedIndex());
+        assertEquals(Action.SCROLL_DOWN, AutoSkipDialogue.decide(other, 0, false, -1).action());
+
+        Dialogue required = dialogue("npc_two_options_required_selected");
+        assertEquals(3, required.selectedIndex());
+        assertEquals(Action.SNEAK, AutoSkipDialogue.decide(required, 0, false, -1).action());
+    }
+
+    @Test
+    void scrollingOptionTextKeepsThePageSignature() {
+        // The Scavenger: long options scroll sideways, so their text differs between these two frames.
+        Dialogue a = dialogue("npc_scrolling_options_a");
+        Dialogue b = dialogue("npc_scrolling_options_b");
+        assertNotEquals(a.options().get(1).text(), b.options().get(1).text());
+        assertEquals(a.optionsSignature(), b.optionsSignature());
+        assertFalse(AutoSkipDialogue.isNewPage(a.optionsSignature(), a.body().length(), b));
+        assertEquals(0, a.selectedIndex());
+        assertEquals("Let's trade!", a.requiredOption().orElseThrow().text());
+        assertEquals(Action.SNEAK, AutoSkipDialogue.decide(a, 0, false, -1).action());
+    }
+
+    @Test
+    void renamedStyleFontsStillParse() {
+        // Wynncraft has already renamed the style folder once (reserved -> default); any other name must work too.
+        Dialogue d = WynnDialogue.parse(text(withFonts("npc_scrolling_options_a",
+                f -> f.replace("/style/default/", "/style/some_new_style/")))).orElseThrow();
+        assertEquals(0, d.selectedIndex());
+        assertEquals(4, d.options().size());
+    }
+
+    // --- fallbacks when the selection can't be read ---
+
+    @Test
+    void unreadableSelectionWithRequiredOptionWaitsAndSaysSo() {
+        Dialogue d = withoutMarkers("npc_two_options_other_selected");
+        assertEquals(-1, d.selectedIndex());
+        AutoSkipDialogue.Decision decision = AutoSkipDialogue.decide(d, 0, false, -1);
+        assertEquals(Action.WAIT, decision.action());
+        String shown = decision.status().getFirst().getString().replaceAll("§.", "");
+        assertTrue(shown.contains("can't read"), shown);
+    }
+
+    @Test
+    void unreadableSelectionWithoutRequiredOptionStillPicks() {
+        Dialogue d = withoutMarkers("board_four_options_top_selected");
+        assertEquals(-1, d.selectedIndex());
+        assertEquals(Action.START_COUNTDOWN, AutoSkipDialogue.decide(d, 0, false, -1).action());
+        assertEquals(Action.SNEAK, AutoSkipDialogue.decide(d, AutoSkipDialogue.PICK_COUNTDOWN_MS, true, -1).action());
     }
 }
