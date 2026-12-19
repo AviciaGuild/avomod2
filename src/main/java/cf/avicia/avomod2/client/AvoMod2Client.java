@@ -92,7 +92,10 @@ public class AvoMod2Client implements ClientModInitializer {
         });
 
         ScreenEvents.AFTER_INIT.register(TriggerScreenEvents::afterInit);
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> TerritoryData.stopHTTPServer());
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            TerritoryData.stopHTTPServer();
+            cf.avicia.avomod2.client.eventhandlers.hudevents.spellcost.SpellCostHud.onClientStopping();
+        });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             TerritoryData.onTick();
             cf.avicia.avomod2.inventoryoverlay.util.ItemStackBuilder.onTick();

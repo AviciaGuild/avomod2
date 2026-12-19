@@ -24,6 +24,7 @@ public class TriggerHudEvents {
         AutoSkipDialogue.render(drawContext);
         cf.avicia.avomod2.client.renderer.totem.TotemPreview.renderHud(drawContext);
         cf.avicia.avomod2.client.renderer.spawnspots.SpawnSpots.renderHud(drawContext);
+        cf.avicia.avomod2.client.eventhandlers.hudevents.spellcost.SpellCostHud.render(drawContext);
     }
 
     public static InteractionResult onBossBarRender(GuiGraphicsExtractor drawContext, int x, int y, BossEvent bossBar) {

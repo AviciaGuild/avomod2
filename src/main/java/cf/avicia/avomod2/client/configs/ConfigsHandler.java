@@ -49,6 +49,7 @@ public class ConfigsHandler {
             new ConfigToggle("Misc", "Bomb Bell Tracker - Click to Switch World", "Enabled", "bombBellSwitchWorld"),
             new ConfigToggle("Misc", "Add emotes button to emotes menu", "Enabled", "emotesButton"),
             new ConfigToggle("Misc", "Show Season Rating Gaps on the Leaderboard", "Enabled", "seasonRatingLeaderboard"),
+            new ConfigToggle("Misc", "Spell Cost Display (cost of each spell + surcharge reset timer)", "Disabled", "spellCostHud"),
             new ConfigToggle("Locations", "Edit AvoMod Locations", "Edit", "locations")
     };
     public static void initializeConfigs() {

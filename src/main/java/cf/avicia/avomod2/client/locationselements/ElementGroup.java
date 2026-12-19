@@ -100,6 +100,23 @@ public class ElementGroup {
         startX = 0;
         startY = 0;
         clicked = false;
+        snapToCenter();
+    }
+
+    /** Within this many GUI pixels of the screen's middle, a dropped HUD snaps to it and is saved as centred. */
+    private static final float CENTER_SNAP = 4;
+
+    private void snapToCenter() {
+        float offCenter = centerOffset();
+        if (offCenter == 0 || Math.abs(offCenter) > CENTER_SNAP / scale) return;
+        elementsList.forEach(element -> element.setX(element.getX() - offCenter));
+    }
+
+    /** How far the group's middle is right of the screen's middle, in the group's scaled units. */
+    private float centerOffset() {
+        HashMap<String, Float> elementEdges = getMaxAndMinEdges();
+        float middle = (elementEdges.get("minLeftEdge") + elementEdges.get("maxRightEdge")) / 2;
+        return middle - Minecraft.getInstance().getWindow().getGuiScaledWidth() / scale / 2;
     }
 
     public void save() {
@@ -120,6 +137,7 @@ public class ElementGroup {
         float screenHeight = Minecraft.getInstance().getWindow().getGuiScaledHeight() / scale;
         float xProp = ((int) minLeftEdge) / screenWidth;
         float yProp = ((int) minTopEdge) / screenHeight;
+        if (Math.abs(centerOffset()) < 0.5F) return "0.5," + yProp + ",center";
 
         if (!leftAlign) {
             xProp = ((int) maxRightEdge) / screenWidth;

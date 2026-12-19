@@ -24,6 +24,7 @@ public class LocationsHandler {
         put("territoryName", "1,0.75,false");
         put("totemPreview", "0,0.35,true");
         put("spawnSpotsNext", "0.42,0.56,true");
+        put("spellCostHud", "0.5,0.74,center");
     }};
 
     public static void initializeLocations() {
@@ -71,6 +72,8 @@ public class LocationsHandler {
         if (locationText == null) return (float) 0;
 
         float screenWidth = Minecraft.getInstance().getWindow().getGuiScaledWidth() / scale;
+        // "center": centred horizontally at every GUI scale (see ElementGroup.release)
+        if (locationText.split(",")[2].equals("center")) return screenWidth / 2 - rectangleWidth / 2F;
         float x = (Float.parseFloat(locationText.split(",")[0]) * screenWidth);
         boolean alignment = Boolean.parseBoolean(locationText.split(",")[2]);
 
