@@ -111,6 +111,7 @@ public class AvoMod2Client implements ClientModInitializer {
             EmotesKeybind.onTick();
             TerritoryOutlineRenderer.onTick();
             WarTracker.onTick();
+            cf.avicia.avomod2.client.eventhandlers.hudevents.resourcetick.ResourceTickHud.onTick();
             AutoSkipDialogue.onTick();
 
             if (Minecraft.getInstance().gui.screen() == null && InventoryOverlay.isInteractedWith) {

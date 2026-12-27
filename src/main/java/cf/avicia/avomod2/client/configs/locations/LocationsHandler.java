@@ -25,6 +25,7 @@ public class LocationsHandler {
         put("totemPreview", "0,0.35,true");
         put("spawnSpotsNext", "0.42,0.56,true");
         put("spellCostHud", "0.5,0.74,center");
+        put("resourceTickHud", "1,0.05,false");
     }};
 
     public static void initializeLocations() {

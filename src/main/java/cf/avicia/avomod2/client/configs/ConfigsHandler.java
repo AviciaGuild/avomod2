@@ -36,6 +36,7 @@ public class ConfigsHandler {
             new ConfigInput("War", "Aura Ping Color", "FF6F00", "[\\da-fA-F]+", "^[\\da-fA-F]{6}$", 6, "auraPingColor"),
             new ConfigToggle("War", "Display Weekly Warcount on Screen", "Disabled", "displayWeeklyWarcount"),
             new ConfigToggle("War", "Play a sound when a territory gets taken", "Disabled", "territoryTakenSound"),
+            new ConfigToggle("War", "Resource Tick Countdown (estimate from avicia.info)", "Disabled", "resourceTickHud"),
             new ConfigToggle("Misc", "Auto /stream on World Swap", "Disabled", "autoStream"),
             new ConfigToggle("Inventory", "Add item overlay and search bar to inventories", "Enabled", "itemOverlay"),
             new ConfigToggle("Inventory", "Hide item overlay and show only search bar", "Disabled", "onlySearchBar"),
