@@ -2,6 +2,7 @@ package cf.avicia.avomod2.mixin;
 
 import cf.avicia.avomod2.client.eventhandlers.hudevents.ProfessionHighlighter;
 import cf.avicia.avomod2.inventoryoverlay.gui.InventoryRenderer;
+import cf.avicia.avomod2.itemtally.ItemFinder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -25,5 +26,6 @@ public abstract class RecipeBookScreenOverlayRenderMixin {
         ProfessionHighlighter.render((AbstractContainerScreen<?>) (Object) this, client, context);
         InventoryRenderer.render((AbstractContainerScreen<?>) (Object) this, client, context,
                 client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight());
+        ItemFinder.render((AbstractContainerScreen<?>) (Object) this, context);
     }
 }

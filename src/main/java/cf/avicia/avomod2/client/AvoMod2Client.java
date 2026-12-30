@@ -25,6 +25,7 @@ import cf.avicia.avomod2.customitemtextures.CustomItemTextures;
 import cf.avicia.avomod2.inventoryoverlay.gui.InventoryOverlay;
 import cf.avicia.avomod2.inventoryoverlay.gui.InventoryRenderer;
 import cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler;
+import cf.avicia.avomod2.itemtally.ItemFinder;
 import cf.avicia.avomod2.itemtally.ItemTally;
 import cf.avicia.avomod2.utils.BeaconManager;
 import cf.avicia.avomod2.utils.TerritoryData;
@@ -116,6 +117,7 @@ public class AvoMod2Client implements ClientModInitializer {
             cf.avicia.avomod2.client.eventhandlers.hudevents.resourcetick.ResourceTickHud.onTick();
             AutoSkipDialogue.onTick();
             ItemTally.onTick();
+            ItemFinder.onTick();
 
             if (Minecraft.getInstance().gui.screen() == null && InventoryOverlay.isInteractedWith) {
                 // Hide the overlay if inventories are exited

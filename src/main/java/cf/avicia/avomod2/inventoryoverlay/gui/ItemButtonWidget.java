@@ -3,6 +3,7 @@ package cf.avicia.avomod2.inventoryoverlay.gui;
 import com.mojang.blaze3d.platform.InputConstants;
 import cf.avicia.avomod2.inventoryoverlay.item.WynnItem;
 import cf.avicia.avomod2.inventoryoverlay.util.InventoryOverlayUtils;
+import cf.avicia.avomod2.itemtally.OwnedItems;
 import cf.avicia.avomod2.utils.Utils;
 import java.util.List;
 import java.util.stream.Stream;
@@ -72,7 +73,7 @@ public class ItemButtonWidget extends Button {
             context.pose().popMatrix();
             if (isHovered() && Minecraft.getInstance().gui.screen() != null) {
                 Stream<net.minecraft.network.chat.Component> infoTooltip = Utils.isShiftDown() ? Stream.of(net.minecraft.network.chat.Component.empty(), net.minecraft.network.chat.Component.nullToEmpty("§7Left-click for Drop Info"), net.minecraft.network.chat.Component.nullToEmpty("§7Right-click to Open Wiki")) : Stream.of(net.minecraft.network.chat.Component.empty(), net.minecraft.network.chat.Component.nullToEmpty("§7Hold SHIFT for Hints"));
-                List<net.minecraft.network.chat.Component> tooltip = Stream.concat(Stream.concat(Stream.of(net.minecraft.network.chat.Component.translationArg(item.getHoverName())), wynnItem.getLore().stream()), infoTooltip).toList();
+                List<net.minecraft.network.chat.Component> tooltip = Stream.concat(Stream.concat(Stream.of(net.minecraft.network.chat.Component.translationArg(item.getHoverName())), Stream.concat(wynnItem.getLore().stream(), OwnedItems.tooltipLines(wynnItem.name).stream())), infoTooltip).toList();
                 context.setComponentTooltipForNextFrame(Minecraft.getInstance().font, tooltip, mouseX, mouseY);
             }
         } catch (Exception e) {

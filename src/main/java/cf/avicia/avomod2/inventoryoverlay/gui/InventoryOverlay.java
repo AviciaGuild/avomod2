@@ -7,6 +7,8 @@ import cf.avicia.avomod2.inventoryoverlay.util.Filter;
 import cf.avicia.avomod2.inventoryoverlay.util.InventoryOverlayUtils;
 import cf.avicia.avomod2.inventoryoverlay.util.ItemStackBuilder;
 import cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler;
+import cf.avicia.avomod2.itemtally.ItemTally;
+import cf.avicia.avomod2.itemtally.OwnedItems;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -34,6 +36,10 @@ public class InventoryOverlay {
     private static int currentPage = 1;
     private static int totalPages = 1;
     private static int sortingIndex = 0;
+    /** Whether the overlay lists the player's own items instead of all items in the game. */
+    public static boolean showOwned = false;
+    private static int ownedSortingIndex = 0;
+    private Object shownOwnedVersion = null;
     public static boolean searchLore = false;
     public static String currentSearchText = "";
     @Nullable
@@ -53,6 +59,7 @@ public class InventoryOverlay {
     private String shownProgress = "";
     private final int slotSize = 20;
     private final int pageControlHeight = 40;
+    private static final int TAB_HEIGHT = 20;
     private final int filterHeight = 40;
     private final int overlayWidth;
     private final int overlayHeight;
@@ -113,6 +120,9 @@ public class InventoryOverlay {
             wasRenderingItems = renderingItems;
             hasChanged = true;
         }
+        if (renderingItems && isShowingOwned() && OwnedItems.version() != shownOwnedVersion) {
+            hasChanged = true;
+        }
         if (!hasChanged) {
             if (progressBarButton != null && !shownProgress.equals(getProgressText())) {
                 shownProgress = getProgressText();
@@ -126,7 +136,13 @@ public class InventoryOverlay {
         Screens.getWidgets(screen).addAll(preExistingButtons);
         Screens.getWidgets(screen).add(searchTextFieldWidget);
         Screens.getWidgets(screen).add(searchLoreCheckbox);
-        if (shouldRenderItems()) {
+        if (shouldRenderItems() && ItemTally.enabled()) {
+            Screens.getWidgets(screen).add(getTab("All items", "Every item in the game", false));
+            Screens.getWidgets(screen).add(getTab("My items", "Items you have, in every storage AvoMod has seen", true));
+        }
+        if (shouldRenderItems() && isShowingOwned()) {
+            addOwnedItems();
+        } else if (shouldRenderItems()) {
             if (fetching) {
                 shownProgress = getProgressText();
                 progressBarButton = new RegularButtonWidget(scaledWidth / 2 - overlayWidth / 2, 0, overlayWidth, 20, Component.nullToEmpty(shownProgress), Component.nullToEmpty("The first load takes a while due to API limitations."), button -> {});
@@ -134,7 +150,7 @@ public class InventoryOverlay {
             }
             if (items == null) {
                 if (!fetching) {
-                    Screens.getWidgets(screen).add(new RegularButtonWidget(startX, 0, overlayWidth, 20, Component.nullToEmpty("Error fetching items"), Component.nullToEmpty("Click here to retry"), button -> {
+                    Screens.getWidgets(screen).add(new RegularButtonWidget(startX, ItemTally.enabled() ? TAB_HEIGHT : 0, overlayWidth, 20, Component.nullToEmpty("Error fetching items"), Component.nullToEmpty("Click here to retry"), button -> {
                         button.setMessage(Component.nullToEmpty("Retrying..."));
                         // The new data is picked up by the item check at the top of redraw() once it's built
                         ItemsDataHandler.updateItemsFromAPI(stringWynnItemMap -> hasChanged = true);
@@ -164,6 +180,53 @@ public class InventoryOverlay {
         }
     }
 
+    private static boolean isShowingOwned() {
+        return showOwned && ItemTally.enabled();
+    }
+
+    /** Under the tabs, if there are any. */
+    private int getPageButtonsY() {
+        return ItemTally.enabled() ? TAB_HEIGHT : pageControlHeight / 4;
+    }
+
+    private RegularButtonWidget getTab(String name, String tooltip, boolean owned) {
+        boolean active = isShowingOwned() == owned;
+        return new RegularButtonWidget(owned ? startX + overlayWidth / 2 : startX, 0, overlayWidth / 2, TAB_HEIGHT, Component.nullToEmpty(active ? "§e§n" + name : "§7" + name), Component.nullToEmpty(tooltip), button -> {
+            showOwned = owned;
+            currentPage = 1;
+            hasChanged = true;
+        });
+    }
+
+    /** The "My items" tab: everything the player has that matches the search bar. */
+    private void addOwnedItems() {
+        shownOwnedVersion = OwnedItems.version();
+        List<String> names = OwnedItems.search(currentSearchText, searchLore, ownedSortingIndex);
+        updatePageCounts(names.size());
+        List<AbstractWidget> widgets = Screens.getWidgets(screen);
+        widgets.add(getCollapseButton());
+        widgets.add(getPrevButton());
+        widgets.add(getPageDisplayButton());
+        widgets.add(getNextButton());
+        final int y = scaledHeight - 3 * filterHeight / 4;
+        String sorting = OwnedItems.SORTINGS.get(ownedSortingIndex);
+        widgets.add(new RegularButtonWidget(startX, y, overlayWidth / 2, 20, Component.nullToEmpty(sorting), Component.nullToEmpty("Sorted by " + (sorting.equals("A-Z") ? "name" : sorting.toLowerCase()) + ". Click to change"), button -> {
+            ownedSortingIndex = (ownedSortingIndex + 1) % OwnedItems.SORTINGS.size();
+            hasChanged = true;
+        }));
+        widgets.add(new RegularButtonWidget(startX + overlayWidth / 2, y, overlayWidth - overlayWidth / 2, 20, Component.nullToEmpty("Scanned"), Component.nullToEmpty("Which storages have been scanned, and when"), button -> OwnedItems.openOverview(screen)));
+        if (names.isEmpty()) {
+            String text = !OwnedItems.loaded() ? "Loading..." : currentSearchText.isBlank() ? "Nothing scanned yet" : "None found";
+            widgets.add(new RegularButtonWidget(startX, pageControlHeight + 4, overlayWidth, 20, Component.nullToEmpty("§7" + text), Component.nullToEmpty("Items are scanned while you play: your inventory by itself, storages when you open them. Click to see what has been scanned."), button -> OwnedItems.openOverview(screen)));
+            return;
+        }
+        final int itemsPerRow = overlayWidth / slotSize, itemsPerPage = getItemsPerPage();
+        List<String> page = names.subList((currentPage - 1) * itemsPerPage, Math.min(currentPage * itemsPerPage, names.size()));
+        for (int i = 0; i < page.size(); i++) {
+            widgets.add(new OwnedItemWidget(startX + slotSize * (i % itemsPerRow), pageControlHeight + (i / itemsPerRow) * slotSize, slotSize, page.get(i)));
+        }
+    }
+
     private String getProgressText() {
         String progress = ItemsDataHandler.itemFetchProgress;
         if (!ItemsDataHandler.isCurrentlyFetchingItemData) {
@@ -173,6 +236,7 @@ public class InventoryOverlay {
     }
 
     public InteractionResult onMouseScroll(double mouseX, double mouseY, double verticalAmount) {
+        if (Minecraft.getInstance().gui.screen() != screen) return InteractionResult.SUCCESS; // a panel is open on top of it
         if (mouseX > startX && mouseX < scaledWidth && mouseY > 0 && mouseY < scaledHeight) {
             if (verticalAmount < 0) {
                 nextPage();
@@ -355,7 +419,7 @@ public class InventoryOverlay {
         });
     }
     private RegularButtonWidget getPrevButton() {
-        return new RegularButtonWidget(startX, pageControlHeight / 4, overlayWidth / 4, pageControlHeight / 2, Component.nullToEmpty("< Prev"), button -> {
+        return new RegularButtonWidget(startX, getPageButtonsY(), overlayWidth / 4, pageControlHeight / 2, Component.nullToEmpty("< Prev"), button -> {
             previousPage();
         });
     }
@@ -369,7 +433,7 @@ public class InventoryOverlay {
     }
 
     private RegularButtonWidget getNextButton() {
-        return new RegularButtonWidget(startX + 3 * overlayWidth / 4, pageControlHeight / 4, overlayWidth / 4, pageControlHeight / 2, Component.nullToEmpty("Next >"), button -> {
+        return new RegularButtonWidget(startX + 3 * overlayWidth / 4, getPageButtonsY(), overlayWidth / 4, pageControlHeight / 2, Component.nullToEmpty("Next >"), button -> {
             nextPage();
         });
     }
@@ -383,7 +447,7 @@ public class InventoryOverlay {
     }
 
     private RegularButtonWidget getPageDisplayButton() {
-        return new RegularButtonWidget(startX + overlayWidth / 4, pageControlHeight / 4, overlayWidth / 2, pageControlHeight / 2, Component.nullToEmpty(String.format("Page %d/%d", currentPage, totalPages)), button -> {
+        return new RegularButtonWidget(startX + overlayWidth / 4, getPageButtonsY(), overlayWidth / 2, pageControlHeight / 2, Component.nullToEmpty(String.format("Page %d/%d", currentPage, totalPages)), button -> {
         });
     }
 

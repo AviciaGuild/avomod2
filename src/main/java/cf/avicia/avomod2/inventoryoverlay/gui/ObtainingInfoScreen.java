@@ -12,6 +12,7 @@ import cf.avicia.avomod2.inventoryoverlay.util.InventoryOverlayUtils;
 import cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler;
 import cf.avicia.avomod2.inventoryoverlay.util.LocationNames;
 import cf.avicia.avomod2.inventoryoverlay.util.LootPools;
+import cf.avicia.avomod2.itemtally.OwnedItems;
 import cf.avicia.avomod2.utils.BeaconManager;
 import cf.avicia.avomod2.utils.Coordinates;
 import java.net.URI;
@@ -118,6 +119,16 @@ public class ObtainingInfoScreen extends Screen {
         rows.clear();
         lootPoolsVersion = LootPools.version();
         gatheringNodesVersion = GatheringNodes.version();
+
+        // How many the player has
+        List<Component> owned = OwnedItems.tooltipLines(wynnItem.name);
+        if (!owned.isEmpty()) {
+            List<Row> ownedRows = new ArrayList<>();
+            for (int i = 1; i < owned.size(); i++) { // the first line is empty
+                ownedRows.add(new Row(owned.get(i), false, i > 1 ? List.of() : List.of(new Link("Show all", () -> OwnedItems.openDetails(wynnItem.name, this)))));
+            }
+            addSection("Your items", ownedRows);
+        }
 
         // How to get
         List<Row> sources = new ArrayList<>();

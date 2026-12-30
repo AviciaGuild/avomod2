@@ -4,6 +4,7 @@ import cf.avicia.avomod2.client.AvoMod2Client;
 import cf.avicia.avomod2.inventoryoverlay.gui.ObtainingInfoScreen;
 import cf.avicia.avomod2.inventoryoverlay.item.WynnItem;
 import cf.avicia.avomod2.inventoryoverlay.util.ItemsDataHandler;
+import cf.avicia.avomod2.itemtally.OwnedItems;
 import cf.avicia.avomod2.utils.Utils;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -47,6 +48,10 @@ public class ItemInfoKeybind {
         Map<String, WynnItem> items = ItemsDataHandler.items;
         String name = itemName(stack);
         WynnItem wynnItem = items == null ? null : items.get(name);
+        if (wynnItem == null && OwnedItems.owns(stack.getHoverName().getString())) {
+            OwnedItems.openDetails(stack.getHoverName().getString(), screen);
+            return;
+        }
         if (wynnItem == null) {
             if (client.player != null) {
                 client.player.sendSystemMessage(Component.literal("[AvoMod] ").withStyle(ChatFormatting.DARK_AQUA)
