@@ -8,7 +8,8 @@
     "fabric-client-gametest": [
       "cf.avicia.avomod2.test.AvoModClientGameTest",
       "cf.avicia.avomod2.test.WynntilsChatTabsGameTest",
-      "cf.avicia.avomod2.client.hud.HudEditorGameTest"
+      "cf.avicia.avomod2.client.hud.HudEditorGameTest",
+      "cf.avicia.avomod2.itemtally.ItemTallyGameTest"
     ]
   },
   "mixins": [

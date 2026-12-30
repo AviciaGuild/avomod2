@@ -115,6 +115,11 @@ tasks.named("runClientGameTest") {
     if (project.hasProperty("hudTest")) {
         jvmArgs "-Davotest.hudOnly=true"
     }
+    // -PtallyTest runs only ItemTallyGameTest
+    jvmArgs "-Davotest.menuFixtures=${file('src/test/resources/itemtally/wynncraft-menus-2026-12.jsonl').absolutePath}"
+    if (project.hasProperty("tallyTest")) {
+        jvmArgs "-Davotest.tallyOnly=true"
+    }
 }
 if (project.hasProperty("wynntils")) {
     dependencies {
