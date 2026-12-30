@@ -13,5 +13,6 @@ class ItemInfoKeybindTest {
         assertEquals("Retinal Membrane", ItemInfoKeybind.cleanName("Retinal Membrane [✫✫✫]"));
         assertEquals("Copper Ingot", ItemInfoKeybind.cleanName("§fCopper Ingot§6 [§e✫§8✫✫§6]"));
         assertEquals("Warlock's Tome of Allegiance", ItemInfoKeybind.cleanName("Warlock's Tome of Allegiance"));
+        assertEquals("Blooming Tome of Defensive Mastery I֎", ItemInfoKeybind.cleanName("§bBlooming Tome of Defensive Mastery I§6֎"));
     }
 }

@@ -57,16 +57,21 @@ public class ItemInfoKeybind {
         client.gui.setScreen(new ObtainingInfoScreen(screen, wynnItem, stack));
     }
 
-    /** The plain item name as the item database knows it: no glyphs, colours, "Shiny"/"Unidentified" or tier stars. */
+    /** The plain item name as the item database knows it: no glyphs, colours, "Shiny"/"Unidentified" or tier stars (but a tome's ֎ is part of its name). */
     static String itemName(ItemStack stack) {
-        return cleanName(stack.getHoverName().getString());
+        String full = withoutFormatting(stack.getHoverName().getString());
+        return ItemsDataHandler.items != null && ItemsDataHandler.items.containsKey(full) ? full : cleanName(full); // some are really called "Shiny ..."
     }
 
     static String cleanName(String displayName) {
-        String name = Utils.removePrivateUseChars(Utils.getUnformattedString(displayName));
-        name = name.replaceAll("[^A-Za-z0-9'. -]", " ").replaceAll("\\s+", " ").trim();
+        String name = withoutFormatting(displayName);
         if (name.startsWith("Shiny ")) name = name.substring(6);
         if (name.startsWith("Unidentified ")) name = name.substring(13);
         return name.trim();
+    }
+
+    private static String withoutFormatting(String displayName) {
+        String name = Utils.removePrivateUseChars(Utils.getUnformattedString(displayName));
+        return name.replaceAll("[^A-Za-z0-9'. ֎-]", " ").replaceAll("\\s+", " ").trim();
     }
 }
