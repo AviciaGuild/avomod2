@@ -2,23 +2,21 @@ package cf.avicia.avomod2.client.eventhandlers.hudevents.attacktimermenu;
 
 import cf.avicia.avomod2.utils.*;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
-import cf.avicia.avomod2.client.configs.locations.LocationsHandler;
-import cf.avicia.avomod2.client.locationselements.Element;
-import cf.avicia.avomod2.client.locationselements.ElementGroup;
-import cf.avicia.avomod2.client.locationselements.RectangleElement;
-import cf.avicia.avomod2.client.locationselements.TextElement;
+import cf.avicia.avomod2.client.hud.HudBox;
+import cf.avicia.avomod2.client.hud.HudElement;
+import cf.avicia.avomod2.client.hud.HudOption;
 import org.jetbrains.annotations.NotNull;
 import oshi.util.tuples.Pair;
 
-import java.awt.*;
 import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerScoreEntry;
@@ -26,6 +24,21 @@ import net.minecraft.world.scores.Scoreboard;
 import java.util.List;
 
 public class AttackTimerMenu {
+    public static final HudElement HUD = new HudElement("attacksMenu", "Attack timers", "attacksMenu", "1,0.1,false", 1F,
+            0x64646464, AttackTimerMenu::sample,
+            HudOption.part("territory", "Territory", 0xFFAA00, "The territory being attacked. Click it with chat open to get a beacon there."),
+            HudOption.color("current", "Territory you're in", 0xFF55FF, "The territory's name turns this colour when you stand in it."),
+            HudOption.part("time", "Time until war", 0x55FFFF, "Minutes and seconds until the war starts."),
+            HudOption.choice("timePlace", "Time goes", "Last", "First"),
+            HudOption.plainPart("defense", "Defense now", "How well defended the territory is according to the game's territory list."),
+            HudOption.plainPart("chatDefense", "Defense from guild chat",
+                    "How well defended it was when a guild member attacked it, from their \"defense is ...\" message in guild chat."),
+            HudOption.choice("defenseText", "Defense written", "In full", "Short"),
+            HudOption.color("low", "Low defense", 0x55FF55, "Very Low and Low."),
+            HudOption.color("medium", "Medium defense", 0xFFFF55, ""),
+            HudOption.color("high", "High defense", 0xFF5555, "High and Very High, and unknown."),
+            HudOption.part("announcer", "Who wrote the defense", 0xFFFFFF, "The guild member whose message in guild chat had the defense; usually whoever started the attack."),
+            HudOption.part("announcedAge", "How long ago", 0xAAAAAA, "When they wrote it."));
 
     private static final HashMap<String, ScreenCoordinates> attackCoordinates = new HashMap<>();
     public static final HashMap<String, Pair<String, Long>> savedDefenses = new HashMap<>();
@@ -33,17 +46,27 @@ public class AttackTimerMenu {
 
     public static void render(GuiGraphicsExtractor drawContext) {
         if (!ConfigsHandler.getConfigBoolean("attacksMenu")) return;
-        ElementGroup elementsToDraw = getElementsToDraw(getUpcomingAttacks(), false);
-        if (elementsToDraw != null) {
-            elementsToDraw.draw(drawContext);
-        }
+        attackCoordinates.clear();
+        List<Component> rows = new ArrayList<>();
+        List<String> territories = new ArrayList<>();
+        addRows(getUpcomingAttacks(), rows, territories);
+        HudBox box = HudBox.rows(HUD, rows);
+        for (int i = 0; i < rows.size(); i++) attackCoordinates.put(territories.get(i), box.rowBounds(rows.get(i), i));
+        box.draw(drawContext);
     }
 
-    public static ElementGroup getElementsToDraw(List<String> upcomingAttacks, boolean sample) {
-        if (Minecraft.getInstance().player == null || Minecraft.getInstance().level == null) return null;
-        List<Element> elementsList = new ArrayList<>();
-        Font textRenderer = Minecraft.getInstance().font;
-//        upcomingAttacks.addAll(Arrays.asList("13:47 Otherwordly Monolith", "5:23 Detlas", "9:52 Guild Hall"));
+    private static HudBox sample() {
+        long now = System.currentTimeMillis();
+        return HudBox.rows(HUD, List.of(
+                getAttackString(new Pair<>("05:23", "Detlas"), "Low", "Detlas", null),
+                getAttackString(new Pair<>("09:52", "Guild Hall"), "Medium", "Detlas", null),
+                getAttackString(new Pair<>("13:47", "Otherwordly Monolith"), "High", "Detlas",
+                        new ChatDefenseInfo("Player", "Otherwordly Monolith", "Very High", now - 60_000))));
+    }
+
+    /** One row per attack, soonest first, and the territory each is about. Also points the beacon at the soonest one. */
+    private static void addRows(List<String> upcomingAttacks, List<Component> rows, List<String> territories) {
+        if (Minecraft.getInstance().player == null || Minecraft.getInstance().level == null) return;
 
         if (upcomingAttacks.isEmpty()) {
             BeaconManager.soonestTerritory = null;
@@ -51,7 +74,7 @@ public class AttackTimerMenu {
             BeaconManager.compassTerritory = null;
             BeaconManager.compassLocation = null;
 
-            return null;
+            return;
         }
 
         List<Pair<String, String>> upcomingAttacksSplit = new ArrayList<>();
@@ -59,7 +82,7 @@ public class AttackTimerMenu {
 
         for (String upcomingAttack : upcomingAttacks) {
             String[] words = upcomingAttack.split(" ");
-            if (words.length < 2) return null;
+            if (words.length < 2) return;
 
             String time = words[0];
             String territory = String.join(" ", Arrays.copyOfRange(words, 1, words.length));
@@ -75,15 +98,12 @@ public class AttackTimerMenu {
             }
         }
 
-        if (!sample) {
-            for (String terrToRemove : terrsToRemove) {
-                savedDefenses.remove(terrToRemove);
-                attackCoordinates.remove(terrToRemove);
+        for (String terrToRemove : terrsToRemove) {
+            savedDefenses.remove(terrToRemove);
 
-                if (terrToRemove.equals(BeaconManager.compassTerritory)) {
-                    BeaconManager.compassTerritory = null;
-                    BeaconManager.compassLocation = null;
-                }
+            if (terrToRemove.equals(BeaconManager.compassTerritory)) {
+                BeaconManager.compassTerritory = null;
+                BeaconManager.compassLocation = null;
             }
         }
 
@@ -99,21 +119,14 @@ public class AttackTimerMenu {
             }
         });
 
-        if (!sample) {
-            if (!upcomingAttacksSplit.getFirst().getB().equals(BeaconManager.soonestTerritory) || BeaconManager.soonestTerritoryLocation == null) {
-                BeaconManager.soonestTerritory = upcomingAttacksSplit.getFirst().getB();
-                BeaconManager.soonestTerritoryLocation = TerritoryData.getMiddleOfTerritory(upcomingAttacksSplit.getFirst().getB());
-            }
+        if (!upcomingAttacksSplit.getFirst().getB().equals(BeaconManager.soonestTerritory) || BeaconManager.soonestTerritoryLocation == null) {
+            BeaconManager.soonestTerritory = upcomingAttacksSplit.getFirst().getB();
+            BeaconManager.soonestTerritoryLocation = TerritoryData.getMiddleOfTerritory(upcomingAttacksSplit.getFirst().getB());
         }
 
         int xPos = Minecraft.getInstance().player.blockPosition().getX();
         int zPos = Minecraft.getInstance().player.blockPosition().getZ();
         String currentTerritory = TerritoryData.territoryAtCoordinates(new Pair<>(xPos, zPos));
-
-        final int rectangleHeight = 12;
-        final float scale = 1F;
-
-        float startY = LocationsHandler.getStartY("attacksMenu", scale);
 
         for (Pair<String, String> attack : upcomingAttacksSplit) {
             try {
@@ -122,58 +135,64 @@ public class AttackTimerMenu {
                 int seconds = Integer.parseInt(attack.getA().split(":")[1]);
                 Long warTimestamp = (minutes * 60000L + seconds * 1000L) + System.currentTimeMillis();
 
-                if (sample) {
-                    savedDefense = new Pair<>("Retrieving...", warTimestamp);
-                } else if (savedDefense == null || savedDefense.getA().equals("Unknown") || Math.abs(savedDefense.getB() - warTimestamp) > 10000) {
+                if (savedDefense == null || savedDefense.getA().equals("Unknown") || Math.abs(savedDefense.getB() - warTimestamp) > 10000) {
                     savedDefense = TerritoryData.getTerritoryDefense(attack.getB(), warTimestamp);
                     savedDefenses.put(attack.getB(), savedDefense);
                 }
 
-                String message = getAttackString(attack, savedDefense.getA(), currentTerritory, chatDefenses.get(attack.getB()));
-
-                int rectangleWidth = textRenderer.width(message) + 4;
-                float startX = LocationsHandler.getStartX("attacksMenu", rectangleWidth, scale);
-
-                elementsList.add(new RectangleElement(startX, startY, rectangleWidth, rectangleHeight, new Color(100, 100, 100, 100)));
-                elementsList.add(new TextElement(message, startX + 2, startY + 2, new Color(255, 170, 0)));
-                if (!sample) {
-                    attackCoordinates.put(attack.getB(), new ScreenCoordinates(startX, startY, startX + rectangleWidth, startY + rectangleHeight));
-                }
-                startY += rectangleHeight;
+                rows.add(getAttackString(attack, savedDefense.getA(), currentTerritory, chatDefenses.get(attack.getB())));
+                territories.add(attack.getB());
             } catch (Exception e) {
                 e.printStackTrace();
             }
         }
-
-        return new ElementGroup("attacksMenu", 1F, elementsList);
-
     }
 
-    private static @NotNull String getAttackString(Pair<String, String> attack, String terrDefense, String currentTerritory, ChatDefenseInfo chatDefenseInfo) {
-        terrDefense = getFormattedDifficulty(terrDefense);
-        if (chatDefenseInfo != null && chatDefenseInfo.isRecent()) {
-            terrDefense = terrDefense + "§f/" + getFormattedDifficulty(chatDefenseInfo.defense());
+    private static @NotNull Component getAttackString(Pair<String, String> attack, String terrDefense, String currentTerritory, ChatDefenseInfo chatDefenseInfo) {
+        boolean announced = chatDefenseInfo != null && chatDefenseInfo.isRecent();
+        MutableComponent message = Component.empty();
+        if (HUD.choice("timePlace").equals("First")) message.append(HUD.part("time", attack.getA() + " "));
+
+        if (announced) {
+            String age = Utils.getReadableTimeFromMillis((int) (System.currentTimeMillis() - chatDefenseInfo.timestamp()));
+            if (HUD.on("announcer")) message.append(HUD.part("announcer", chatDefenseInfo.username() + " "));
+            if (HUD.on("announcedAge")) message.append(HUD.part("announcedAge", age + " ago "));
+            if (HUD.on("announcer") || HUD.on("announcedAge")) message.append("- ");
         }
-        String message = "§6" + attack.getB() + " (" + terrDefense + "§6) §b" + attack.getA();
-        if (attack.getB().equals(currentTerritory)) {
-            message = "§d§l" + attack.getB() + "§6 (" + terrDefense + "§6) §b" + attack.getA();
+
+        boolean here = attack.getB().equals(currentTerritory);
+        MutableComponent territory = HUD.part("territory", attack.getB() + " ", here ? "current" : "territory");
+        message.append(here ? territory.withStyle(ChatFormatting.BOLD) : territory);
+
+        boolean now = HUD.on("defense"), fromChat = announced && HUD.on("chatDefense");
+        if (now || fromChat) {
+            message.append(HUD.text("(", "territory"));
+            if (now) message.append(defense("defense", terrDefense));
+            if (now && fromChat) message.append("/");
+            if (fromChat) message.append(defense("chatDefense", chatDefenseInfo.defense()));
+            message.append(HUD.text(") ", "territory"));
         }
-        if (chatDefenseInfo != null && chatDefenseInfo.isRecent()) {
-            String timePassed = Utils.getReadableTimeFromMillis((int) (((System.currentTimeMillis() - chatDefenseInfo.timestamp()))));
-            message = "§f" + chatDefenseInfo.username() + " §7" + timePassed + " ago§f - " + message;
-        }
+        if (HUD.choice("timePlace").equals("Last")) message.append(HUD.part("time", attack.getA()));
         return message;
     }
 
-    private static @NotNull String getFormattedDifficulty(String terrDefense) {
-        if (terrDefense.equals("Low") || terrDefense.equals("Very Low")) {
-            terrDefense = "§a" + terrDefense;
-        } else if (terrDefense.equals("Medium")) {
-            terrDefense = "§e" + terrDefense;
-        } else {
-            terrDefense = "§c" + terrDefense;
+    private static Component defense(String part, String defense) {
+        String color = switch (defense) {
+            case "Low", "Very Low" -> "low";
+            case "Medium" -> "medium";
+            default -> "high";
+        };
+        if (HUD.choice("defenseText").equals("Short")) {
+            defense = switch (defense) {
+                case "Very Low" -> "VL";
+                case "Low" -> "L";
+                case "Medium" -> "M";
+                case "High" -> "H";
+                case "Very High" -> "VH";
+                default -> "?";
+            };
         }
-        return terrDefense;
+        return HUD.part(part, defense, color);
     }
 
     public static InteractionResult mouseClicked(double mouseX, double mouseY) {

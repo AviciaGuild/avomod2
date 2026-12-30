@@ -1,7 +1,7 @@
 package cf.avicia.avomod2.client.configs;
 
 import cf.avicia.avomod2.client.AvoMod2Client;
-import cf.avicia.avomod2.client.configs.locations.LocationsGui;
+import cf.avicia.avomod2.client.hud.HudEditor;
 import java.util.Arrays;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -24,7 +24,7 @@ public class ConfigsButton extends Button {
     @Override
     public void onPress(InputWithModifiers input) {
         if (this.getMessage().getString().equals("Edit")) {
-            AvoMod2Client.screenToRender = new LocationsGui();
+            AvoMod2Client.screenToRender = new HudEditor();
             return;
         }
         this.currentIndex++;

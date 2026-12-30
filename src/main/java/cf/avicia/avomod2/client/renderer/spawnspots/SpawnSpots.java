@@ -1,5 +1,8 @@
 package cf.avicia.avomod2.client.renderer.spawnspots;
 
+import cf.avicia.avomod2.client.hud.HudBox;
+import cf.avicia.avomod2.client.hud.HudElement;
+import cf.avicia.avomod2.client.hud.HudOption;
 import cf.avicia.avomod2.client.renderer.territoryhighlight.SurfaceHeights;
 import cf.avicia.avomod2.client.renderer.totem.TotemHighlight;
 import cf.avicia.avomod2.client.renderer.totem.TotemPlanner;
@@ -28,6 +31,13 @@ import java.util.List;
  * Set from the item info panel's "Spots" link; cleared there, with /am spots clear or the [Clear] in chat.
  */
 public final class SpawnSpots {
+    public static final HudElement HUD = new HudElement("spawnSpotsNext", "Next spawn spot", null, "0.42,0.56,true", 1F,
+            0x78000000, () -> box("Scared Eye", "230m", "↗"),
+            HudOption.part("text", "\"Next:\"", 0xFFFFFF, ""),
+            HudOption.part("mob", "Mob", 0x55FFFF, "The mob whose spawn spots you are visiting."),
+            HudOption.part("distance", "Distance", 0xFFFF55, "How far away the next spot is."),
+            HudOption.part("arrow", "Arrow", 0xFFFFFF, "Which way it is from where you're looking."));
+
     // Closer than this a spot is shown on the ground (disk, ring, label) instead of with a beam. One distance for
     // both, so there is no range where a spot has neither (it used to vanish between 48 and 96 blocks).
     private static final double NEAR_DISTANCE = 48;
@@ -300,7 +310,7 @@ public final class SpawnSpots {
 
     /**
      * "Next: Scared Eye · 230m ↗" on screen while tracking, so the next spot is easy to find even behind a mountain.
-     * A movable HUD element (key "spawnSpotsNext", "Edit AvoMod Locations").
+     * A movable HUD element (see {@link #HUD}).
      */
     public static void renderHud(net.minecraft.client.gui.GuiGraphicsExtractor context) {
         Minecraft client = Minecraft.getInstance();
@@ -308,20 +318,12 @@ public final class SpawnSpots {
         TotemPlanner.Spot spot = spots.get(next);
         double dx = spot.x() - client.player.getX(), dz = spot.z() - client.player.getZ();
         String arrow = SpotRoute.arrow(client.player.getYRot(), dx, dz);
-        String line = "§fNext: §b" + (spot.mob() != null ? spot.mob() : title) + " §7· §e"
-                + LocationNames.formatDistance(Math.hypot(dx, dz)) + " §f" + arrow;
-        getElementsToDraw(line).draw(context);
+        box(spot.mob() != null ? spot.mob() : title, LocationNames.formatDistance(Math.hypot(dx, dz)), arrow).draw(context);
     }
 
-    public static cf.avicia.avomod2.client.locationselements.ElementGroup getElementsToDraw(String line) {
-        Minecraft client = Minecraft.getInstance();
-        float scale = 1F;
-        int width = client.font.width(line) + 4;
-        float x = cf.avicia.avomod2.client.configs.locations.LocationsHandler.getStartX("spawnSpotsNext", width, scale);
-        float y = cf.avicia.avomod2.client.configs.locations.LocationsHandler.getStartY("spawnSpotsNext", scale);
-        return new cf.avicia.avomod2.client.locationselements.ElementGroup("spawnSpotsNext", scale, List.of(
-                new cf.avicia.avomod2.client.locationselements.RectangleElement(x, y, width, 12, new java.awt.Color(0, 0, 0, 120)),
-                new cf.avicia.avomod2.client.locationselements.TextElement(line, x + 2, y + 2, java.awt.Color.WHITE)));
+    private static HudBox box(String mob, String distance, String arrow) {
+        return HudBox.rows(HUD, List.of(HUD.part("text", "Next: ").append(HUD.part("mob", mob))
+                .append(HUD.part("distance", (HUD.on("mob") ? " · " : "") + distance)).append(HUD.part("arrow", " " + arrow))));
     }
 
     /**

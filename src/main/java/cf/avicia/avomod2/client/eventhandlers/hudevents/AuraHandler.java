@@ -1,14 +1,23 @@
 package cf.avicia.avomod2.client.eventhandlers.hudevents;
 
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
+import cf.avicia.avomod2.client.hud.HudBox;
+import cf.avicia.avomod2.client.hud.HudElement;
+import cf.avicia.avomod2.client.hud.HudOption;
 import com.mojang.blaze3d.platform.Window;
 import java.awt.*;
 import java.util.Arrays;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 public class AuraHandler {
+    public static final HudElement HUD = new HudElement("auraTimer", "Aura timer", "auraPing", AuraHandler::defaultPlacement,
+            6F, 0x00000000, () -> box("2.4"),
+            HudOption.part("text", "Seconds", 0x00FFFF, "Time until the tower's aura hits."),
+            HudOption.toggle("flash", "Flash the screen", true, "Tints the whole screen when an aura starts. Its colour is in the configs."));
+
     private static final int auraProcTime = 3200;
     private static final int[] potentialAuraTimes = new int[]{24, 18, 12};
 
@@ -52,22 +61,29 @@ public class AuraHandler {
             long timeRemaining = (auraProcTime - (currentTime - firstAura));
             String remainingTimer = Double.toString(Math.floor(timeRemaining / 100.0) / 10.0);
 
-            drawContext.pose().pushMatrix();
-            drawContext.pose().scale(6.0F, 6.0F, drawContext.pose());
-            Window window = Minecraft.getInstance().getWindow();
-            drawContext.text(Minecraft.getInstance().font, Component.nullToEmpty(remainingTimer), window.getGuiScaledWidth() / 12 - Minecraft.getInstance().font.width(remainingTimer) / 3, window.getGuiScaledHeight() / 12 - 10, Color.CYAN.getRGB());
-            drawContext.pose().popMatrix();
+            box(remainingTimer).draw(drawContext);
 
-            if (currentTime - firstAura < 400) {
+            if (HUD.on("flash") && currentTime - firstAura < 400) {
                 Color color;
                 try {
                     color = Color.decode("#" + ConfigsHandler.getConfig("auraPingColor"));
                 } catch (Exception e) {
                     color = new Color(255, 111, 0);
                 }
+                Window window = Minecraft.getInstance().getWindow();
                 drawContext.fill(0, 0, window.getGuiScaledWidth(), window.getGuiScaledHeight(), new Color(color.getRed(), color.getGreen(), color.getBlue(), 50).getRGB());
             }
         }
+    }
+
+    private static HudBox box(String seconds) {
+        return HudBox.rows(HUD, List.of(HUD.part("text", seconds)));
+    }
+
+    /** Centred, with the text starting 60 pixels above the middle of the screen. */
+    private static String defaultPlacement() {
+        float height = Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        return "0.5," + (height / 2 - 72) / height + ",center";
     }
 
     public static void resetAura() {

@@ -31,6 +31,7 @@ public class CommandInitializer {
                             .then(AutoStreamCommand.command("as"))
                             .then(LocationsCommand.command("locations"))
                             .then(LocationsCommand.command("l"))
+                            .then(LocationsCommand.command("hud"))
                             .then(CongratulateCommand.command("congratulate"))
                             .then(WarsCommand.command("wars"))
                             .then(BeaconCommand.command("beacon"))

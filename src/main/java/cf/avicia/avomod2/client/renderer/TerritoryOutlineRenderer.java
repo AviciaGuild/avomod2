@@ -2,11 +2,9 @@ package cf.avicia.avomod2.client.renderer;
 
 import cf.avicia.avomod2.client.AvoMod2Client;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
-import cf.avicia.avomod2.client.configs.locations.LocationsHandler;
-import cf.avicia.avomod2.client.locationselements.Element;
-import cf.avicia.avomod2.client.locationselements.ElementGroup;
-import cf.avicia.avomod2.client.locationselements.RectangleElement;
-import cf.avicia.avomod2.client.locationselements.TextElement;
+import cf.avicia.avomod2.client.hud.HudBox;
+import cf.avicia.avomod2.client.hud.HudElement;
+import cf.avicia.avomod2.client.hud.HudOption;
 import cf.avicia.avomod2.client.renderer.territoryhighlight.TerritoryFloorPainter;
 import cf.avicia.avomod2.utils.BeaconManager;
 import cf.avicia.avomod2.utils.TerritoryData;
@@ -17,7 +15,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.gizmos.GizmoStyle;
@@ -32,6 +29,10 @@ import java.util.*;
 import java.util.List;
 
 public class TerritoryOutlineRenderer {
+    public static final HudElement HUD = new HudElement("territoryName", "Territory name", null, "1,0.75,false", 1F,
+            0x640000FF, () -> box("Detlas"), HudOption.color("text", "Territory", 0xFFFFFF,
+                    "The territory you are in. Shown while territory highlights are on (see the key binds).")).savedAbove(HudBox.ROW_HEIGHT);
+
     private static KeyMapping keyBinding;
     private static boolean showOutline = false;
 
@@ -270,45 +271,14 @@ public class TerritoryOutlineRenderer {
     }
 
     public static void renderText(GuiGraphicsExtractor drawContext) {
-        getElementsToDraw().draw(drawContext);
+        if (!showOutline || Minecraft.getInstance().player == null) return;
+        int xPos = Minecraft.getInstance().player.blockPosition().getX();
+        int zPos = Minecraft.getInstance().player.blockPosition().getZ();
+        String currentTerritory = TerritoryData.territoryAtCoordinates(new Pair<>(xPos, zPos));
+        if (currentTerritory != null) box(currentTerritory).draw(drawContext);
     }
 
-    public static ElementGroup getElementsToDraw() {
-        List<Element> elementsList = new ArrayList<>();
-        float scale = 1F;
-        if (!showOutline) {
-            return new ElementGroup("territoryName", scale, elementsList);
-        }
-        Font textRenderer = Minecraft.getInstance().font;
-        int rectangleHeight = 12;
-        float startY = LocationsHandler.getStartY("territoryName", scale);
-        if (Minecraft.getInstance().player != null) {
-            int xPos = Minecraft.getInstance().player.blockPosition().getX();
-            int zPos = Minecraft.getInstance().player.blockPosition().getZ();
-            String currentTerritory = TerritoryData.territoryAtCoordinates(new Pair<>(xPos, zPos));
-            if (currentTerritory != null) {
-                int rectangleWidth = textRenderer.width(currentTerritory) + 4;
-                float yourWorldStartX = LocationsHandler.getStartX("territoryName", rectangleWidth, scale);
-                elementsList.add(new RectangleElement(yourWorldStartX, startY + rectangleHeight, rectangleWidth, rectangleHeight, scale, new Color(0, 0, 255, 100)));
-                elementsList.add(new TextElement(currentTerritory, yourWorldStartX + 2, startY + 2 + rectangleHeight, scale, Color.WHITE));
-            }
-        }
-
-        return new ElementGroup("territoryName", scale, elementsList);
-    }
-
-    public static ElementGroup getElementsToDraw(String placeholder) {
-        List<Element> elementsList = new ArrayList<>();
-        Font textRenderer = Minecraft.getInstance().font;
-        int rectangleHeight = 12;
-        float scale = 1F;
-        float startY = LocationsHandler.getStartY("territoryName", scale);
-        int rectangleWidth = textRenderer.width(placeholder) + 4;
-        float yourWorldStartX = LocationsHandler.getStartX("territoryName", rectangleWidth, scale);
-        elementsList.add(new RectangleElement(yourWorldStartX, startY + rectangleHeight, rectangleWidth, rectangleHeight, scale, new Color(0, 0, 255, 100)));
-        elementsList.add(new TextElement(placeholder, yourWorldStartX + 2, startY + 2 + rectangleHeight, scale, Color.WHITE));
-
-
-        return new ElementGroup("territoryName", scale, elementsList);
+    private static HudBox box(String territory) {
+        return HudBox.rows(HUD, List.of(HUD.text(territory, "text")));
     }
 }

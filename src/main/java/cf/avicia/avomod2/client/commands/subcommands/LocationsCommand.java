@@ -1,7 +1,7 @@
 package cf.avicia.avomod2.client.commands.subcommands;
 
 import cf.avicia.avomod2.client.AvoMod2Client;
-import cf.avicia.avomod2.client.configs.locations.LocationsGui;
+import cf.avicia.avomod2.client.hud.HudEditor;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -11,7 +11,7 @@ public class LocationsCommand {
     public static LiteralArgumentBuilder<FabricClientCommandSource> command(String commandName) {
         return ClientCommands.literal(commandName)
                 .executes(context -> {
-                    AvoMod2Client.screenToRender = new LocationsGui();
+                    AvoMod2Client.screenToRender = new HudEditor();
                     return 0;
                 });
     }

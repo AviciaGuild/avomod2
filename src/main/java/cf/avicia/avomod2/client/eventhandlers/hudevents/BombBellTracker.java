@@ -1,62 +1,44 @@
 package cf.avicia.avomod2.client.eventhandlers.hudevents;
 
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
-import cf.avicia.avomod2.client.configs.locations.LocationsHandler;
-import cf.avicia.avomod2.client.locationselements.Element;
-import cf.avicia.avomod2.client.locationselements.ElementGroup;
-import cf.avicia.avomod2.client.locationselements.RectangleElement;
-import cf.avicia.avomod2.client.locationselements.TextElement;
+import cf.avicia.avomod2.client.hud.HudBox;
+import cf.avicia.avomod2.client.hud.HudElement;
+import cf.avicia.avomod2.client.hud.HudOption;
 import cf.avicia.avomod2.utils.MessageType;
 import cf.avicia.avomod2.utils.ScreenCoordinates;
 import cf.avicia.avomod2.utils.Utils;
-import java.awt.*;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.InteractionResult;
 import java.util.List;
 
 public class BombBellTracker {
+    public static final HudElement HUD = new HudElement("bombBellTracker", "Bomb bells", "bombBellTracker", "1,0.25,false",
+            1F, 0x64646464, BombBellTracker::sample,
+            HudOption.part("type", "Bomb", 0xFFFB00, "What the bomb gives."),
+            HudOption.part("world", "World", 0xFFFB00, "The world it was thrown on. Click it with chat open to switch there."),
+            HudOption.part("time", "Time left", 0xFFFB00, "How long the bomb still lasts."));
+
     private static final HashMap<String, ScreenCoordinates> bombBellCoordinates = new HashMap<>();
     private static final List<BombData> storedBombs = new ArrayList<>();
 
-    public static ElementGroup getElementsToDraw(List<BombData> storedBombs) {
-        List<BombData> bombsToRemove = storedBombs.stream().filter(storedBomb -> storedBomb.getTimeLeft() <= 0).toList();
-        storedBombs.removeAll(bombsToRemove);
-        storedBombs.sort(Comparator.comparing(BombData::getTimeLeft));
-
-        final int rectangleHeight = 12;
-        final float scale = 1F;
-        ArrayList<Element> elementsList = new ArrayList<>();
-        AtomicReference<Float> y = new AtomicReference<>(LocationsHandler.getStartY("bombBellTracker", scale));
-
-        storedBombs.forEach(storedBomb -> {
-            double timeLeft = storedBomb.getTimeLeft();
-            int minutesLeft = (int) timeLeft / 60;
-            int secondsLeft = (int) timeLeft % 60;
-            String message = String.format("%s Bomb on %s - %02dm %02ds", storedBomb.getBombType().getBombName(), storedBomb.getWorld(), minutesLeft, secondsLeft);
-
-            int rectangleWidth = Minecraft.getInstance().font.width(message) + 4;
-            float x = LocationsHandler.getStartX("bombBellTracker", rectangleWidth, scale);
-
-            elementsList.add(new RectangleElement(x, y.get(), rectangleWidth, rectangleHeight, new Color(100, 100, 100, 100)));
-            elementsList.add(new TextElement(message, x + 2, y.get() + 2, new Color(255, 251, 0)));
-            bombBellCoordinates.put(storedBomb.getWorld(), new ScreenCoordinates(x, y.get(), x + rectangleWidth, y.get() + rectangleHeight));
-            y.updateAndGet(v -> v + rectangleHeight);
-        });
-
-        return new ElementGroup("bombBellTracker", scale, elementsList);
+    private static Component row(BombData bomb) {
+        int timeLeft = (int) bomb.getTimeLeft();
+        MutableComponent row = Component.empty();
+        String type = bomb.getBombType().getBombName() + " Bomb";
+        if (HUD.on("world")) type += " on ";
+        row.append(HUD.part("type", type)).append(HUD.part("world", bomb.getWorld()));
+        String time = String.format("%02dm %02ds", timeLeft / 60, timeLeft % 60);
+        return row.append(HUD.part("time", row.getString().isEmpty() ? time : " - " + time));
     }
 
-    public static List<BombData> getSampleData() {
-        return Arrays.asList(
-                new BombData("12", BombType.COMBAT_XP),
-                new BombData("38", BombType.LOOT)
-        );
+    private static HudBox sample() {
+        return HudBox.rows(HUD, List.of(row(new BombData("EU12", BombType.COMBAT_XP)), row(new BombData("EU38", BombType.LOOT))));
     }
 
     private static boolean isDuplicateBomb(BombData bomb) {
@@ -66,7 +48,15 @@ public class BombBellTracker {
 
     public static void render(GuiGraphicsExtractor drawContext) {
         if (!ConfigsHandler.getConfigBoolean("bombBellTracker")) return;
-        getElementsToDraw(storedBombs).draw(drawContext);
+        storedBombs.removeIf(bomb -> bomb.getTimeLeft() <= 0);
+        storedBombs.sort(Comparator.comparing(BombData::getTimeLeft));
+        List<Component> rows = storedBombs.stream().map(BombBellTracker::row).toList();
+        HudBox box = HudBox.rows(HUD, rows);
+        bombBellCoordinates.clear();
+        for (int i = 0; i < rows.size(); i++) {
+            bombBellCoordinates.put(storedBombs.get(i).getWorld(), box.rowBounds(rows.get(i), i));
+        }
+        box.draw(drawContext);
     }
 
     public static Component onMessage(Component message) {

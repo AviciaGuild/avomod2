@@ -3,7 +3,7 @@ package cf.avicia.avomod2.client;
 import cf.avicia.avomod2.client.commands.CommandInitializer;
 import cf.avicia.avomod2.client.renderer.totem.TotemHighlight;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
-import cf.avicia.avomod2.client.configs.locations.LocationsHandler;
+import cf.avicia.avomod2.client.hud.HudStore;
 import cf.avicia.avomod2.client.customevents.*;
 import cf.avicia.avomod2.client.emotes.EmotesGui;
 import cf.avicia.avomod2.client.emotes.EmotesKeybind;
@@ -51,7 +51,7 @@ public class AvoMod2Client implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ConfigsHandler.initializeConfigs();
-        LocationsHandler.initializeLocations();
+        HudStore.load();
         WorldInfoOnTab.updateUpTimes();
         CommandInitializer.initializeCommands();
         GuildBankKeybind.init();

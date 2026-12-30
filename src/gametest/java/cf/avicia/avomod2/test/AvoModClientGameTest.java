@@ -36,6 +36,7 @@ public class AvoModClientGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         if (Boolean.getBoolean("avotest.chatTabsOnly")) return; // -Pwynntils run: only the chat tab test
+        if (Boolean.getBoolean("avotest.hudOnly")) return; // -PhudTest run: only the HUD editor test
         try {
             // On startup the mod loads the cached item backup (if any) and then re-downloads everything in the
             // background. With a cache present we get into the world while that download is still running.

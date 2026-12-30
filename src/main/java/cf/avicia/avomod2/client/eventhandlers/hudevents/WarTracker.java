@@ -1,16 +1,14 @@
 package cf.avicia.avomod2.client.eventhandlers.hudevents;
 
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
-import cf.avicia.avomod2.client.configs.locations.LocationsHandler;
-import cf.avicia.avomod2.client.locationselements.ElementGroup;
-import cf.avicia.avomod2.client.locationselements.RectangleElement;
-import cf.avicia.avomod2.client.locationselements.TextElement;
+import cf.avicia.avomod2.client.hud.HudBox;
+import cf.avicia.avomod2.client.hud.HudElement;
+import cf.avicia.avomod2.client.hud.HudOption;
 import cf.avicia.avomod2.core.CustomFile;
 import cf.avicia.avomod2.utils.TerritoryData;
 import cf.avicia.avomod2.utils.Utils;
 import cf.avicia.avomod2.utils.WarObject;
 import com.google.gson.JsonObject;
-import java.awt.*;
 import java.util.*;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
@@ -24,6 +22,11 @@ import net.minecraft.world.phys.AABB;
 import java.util.List;
 
 public class WarTracker {
+    public static final HudElement HUD = new HudElement("weeklyWars", "Weekly war count", "displayWeeklyWarcount",
+            "1,0.95,false", 1.5F, 0x64646464, WarTracker::box,
+            HudOption.part("text", "Number", 0xFF00FF, "Wars you've been in during the last 7 days."),
+            HudOption.part("word", "\"wars\"", 0xFF00FF, ""));
+
     private static long lastWarBar;
     private static HashSet<String> members = new HashSet<>();
     private static long timeOf25SecondMessage = 0;
@@ -38,27 +41,9 @@ public class WarTracker {
         }
     }
 
-    public static ElementGroup getElementsToDraw() {
-        long totalWeeklyWars = weeklyWars.size();
-
-        String plural = "";
-        if (totalWeeklyWars != 1) {
-            plural = "s";
-        }
-
-        String text = String.format("%s war%s", totalWeeklyWars, plural);
-        int rectangleWidth = Minecraft.getInstance().font.width(text) + 4;
-        int rectangleHeight = 12;
-        float scale = 1.5F;
-
-        float x = LocationsHandler.getStartX("weeklyWars", rectangleWidth, scale);
-        float y = LocationsHandler.getStartY("weeklyWars", scale);
-
-        RectangleElement newRectangleElement = new RectangleElement(x, y,
-                rectangleWidth, rectangleHeight, scale, new Color(100, 100, 100, 100));
-        TextElement newTextElement = new TextElement(text, x + 2, y + 2, scale, Color.MAGENTA);
-
-        return new ElementGroup("weeklyWars", scale, Arrays.asList(newRectangleElement, newTextElement));
+    private static HudBox box() {
+        int wars = weeklyWars.size();
+        return HudBox.rows(HUD, List.of(HUD.part("text", wars + " ").append(HUD.part("word", wars == 1 ? "war" : "wars"))));
     }
 
     public static void addWar(WarObject warObject) {
@@ -180,9 +165,7 @@ public class WarTracker {
     public static void render(GuiGraphicsExtractor drawContext) {
         if (ConfigsHandler.getConfigBoolean("disableAll")) return;
 
-        if (ConfigsHandler.getConfigBoolean("displayWeeklyWarcount")) {
-            WarTracker.getElementsToDraw().draw(drawContext);
-        }
+        box().draw(drawContext);
     }
 
     public static void onTick() {

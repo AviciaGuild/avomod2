@@ -111,6 +111,10 @@ tasks.named("runClientGameTest") {
     if (project.hasProperty("wynntils") || project.hasProperty("chatTest")) {
         jvmArgs "-Davotest.chatTabsOnly=true"
     }
+    // -PhudTest runs only HudEditorGameTest
+    if (project.hasProperty("hudTest")) {
+        jvmArgs "-Davotest.hudOnly=true"
+    }
 }
 if (project.hasProperty("wynntils")) {
     dependencies {

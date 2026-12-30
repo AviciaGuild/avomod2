@@ -1,25 +1,30 @@
 package cf.avicia.avomod2.client.eventhandlers.hudevents.resourcetick;
 
-import cf.avicia.avomod2.client.configs.ConfigsHandler;
-import cf.avicia.avomod2.client.configs.locations.LocationsHandler;
-import cf.avicia.avomod2.client.locationselements.ElementGroup;
-import cf.avicia.avomod2.client.locationselements.RectangleElement;
-import cf.avicia.avomod2.client.locationselements.TextElement;
+import cf.avicia.avomod2.client.hud.HudBox;
+import cf.avicia.avomod2.client.hud.HudElement;
+import cf.avicia.avomod2.client.hud.HudOption;
 import cf.avicia.avomod2.utils.Utils;
-import java.awt.Color;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
 
 /** Counts down to the next resource tick. "~": the estimate is settling. "?": it's old. */
 public class ResourceTickHud {
-    public static final String LOCATION_KEY = "resourceTickHud";
+    public static final HudElement HUD = new HudElement("resourceTickHud", "Resource tick", "resourceTickHud", "1,0.05,false",
+            1F, 0x64646464, () -> box("23s", "text"),
+            HudOption.part("label", "\"Res\"", 0xAAAAAA, ""),
+            HudOption.color("text", "Countdown", 0xFFFFFF, "Seconds until your guild's territories get their resources."),
+            HudOption.color("soon", "Last 5 seconds", 0x55FF55),
+            HudOption.color("settling", "Settling (~)", 0xFFFF55,
+                    "The time of the tick has just changed and may be a little off."),
+            HudOption.color("old", "Old (?)", 0x555555, "No new data from avicia.info for a while."));
     /** The server updates its estimate once a minute. */
     private static final long REFRESH_MS = 60_000, RETRY_MS = 30_000;
     private static final long OLD_AFTER_MS = 10 * 60_000;
@@ -34,7 +39,7 @@ public class ResourceTickHud {
     private static volatile long nextFetchMs = 0;
 
     public static void onTick() {
-        if (!ConfigsHandler.getConfigBoolean(LOCATION_KEY) || Minecraft.getInstance().player == null) return;
+        if (!HUD.enabled() || Minecraft.getInstance().player == null) return;
         if (fetching || System.currentTimeMillis() < nextFetchMs) return;
         fetching = true;
         Thread thread = new Thread(ResourceTickHud::fetch, "AvoMod resource tick");
@@ -68,35 +73,25 @@ public class ResourceTickHud {
     }
 
     public static void render(GuiGraphicsExtractor drawContext) {
-        if (!ConfigsHandler.getConfigBoolean(LOCATION_KEY) || Minecraft.getInstance().player == null) return;
-        getElementsToDraw(currentText()).draw(drawContext);
+        if (!HUD.enabled() || Minecraft.getInstance().player == null) return;
+        currentBox().draw(drawContext);
     }
 
-    private static String currentText() {
+    private static HudBox currentBox() {
         ResourceTickClock.Estimate e = estimate;
-        if (e == null) return "§7Res §8--";
+        if (e == null) return box("--", "old");
         long now = System.currentTimeMillis();
         int left = (int) Math.ceil(ResourceTickClock.secondsUntilTick(now + clockOffset.offsetMs(), e.tickSecond()));
         boolean old = now - fetchedAtMs > OLD_AFTER_MS || e.quality().equals("stale");
-        if (old) return "§7Res §8" + left + "s?";
-        if (e.quality().equals("settling")) return "§7Res §e~" + left + "s";
-        return "§7Res " + (left <= 5 ? "§a" : "§f") + left + "s";
+        if (old) return box(left + "s?", "old");
+        if (e.quality().equals("settling")) return box("~" + left + "s", "settling");
+        return box(left + "s", left <= 5 ? "soon" : "text");
     }
 
-    /** What the Locations screen shows. */
-    public static String sampleText() {
-        return "§7Res §f23s";
-    }
-
-    public static ElementGroup getElementsToDraw(String text) {
-        float scale = 1F;
+    private static HudBox box(String countdown, String color) {
+        String label = HUD.on("label") ? "Res " : "";
         // Sized for the widest text, so the box doesn't change width as the seconds count down.
-        int width = Minecraft.getInstance().font.width("Res ~60s?") + 4;
-        int height = 12;
-        float x = LocationsHandler.getStartX(LOCATION_KEY, width, scale);
-        float y = LocationsHandler.getStartY(LOCATION_KEY, scale);
-        return new ElementGroup(LOCATION_KEY, scale, Arrays.asList(
-                new RectangleElement(x, y, width, height, scale, new Color(100, 100, 100, 100)),
-                new TextElement(text, x + 2, y + 2, scale, Color.WHITE)));
+        int width = HudBox.textWidth(Component.literal(label + "~60s?"));
+        return HudBox.rows(HUD, List.of(HUD.part("label", label).append(HUD.text(countdown, color))), width);
     }
 }

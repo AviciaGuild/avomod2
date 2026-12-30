@@ -2,10 +2,14 @@ package cf.avicia.avomod2.client.eventhandlers.chatevents;
 
 import cf.avicia.avomod2.client.AvoMod2Client;
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
+import cf.avicia.avomod2.client.hud.HudBox;
+import cf.avicia.avomod2.client.hud.HudElement;
+import cf.avicia.avomod2.client.hud.HudOption;
 import cf.avicia.avomod2.utils.WynnDialogue;
 import cf.avicia.avomod2.utils.WynnDialogue.Dialogue;
 import cf.avicia.avomod2.utils.WynnDialogue.Option;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -24,6 +28,12 @@ import java.util.Optional;
  * Options with no required choice are picked after a short visible countdown, so the player can intervene.
  */
 public class AutoSkipDialogue {
+    public static final HudElement HUD = new HudElement("dialogueStatus", "Dialogue auto-skip status", null,
+            AutoSkipDialogue::defaultPlacement, 1F, 0x00000000,
+            () -> box(lines("§eAuto-skip ⏸ paused §7(manual input)", "§7resumes on the next page")),
+            HudOption.plainPart("state", "What it's doing", ""),
+            HudOption.plainPart("details", "Details", "The lines under the first one."));
+
     private static final int SNEAK_HOLD_TICKS = 4;
     private static final int SNEAK_COOLDOWN_TICKS = 2;
     private static final long SCROLL_INTERVAL_MS = 300;
@@ -261,19 +271,27 @@ public class AutoSkipDialogue {
         return out;
     }
 
-    /**
-     * Drawn to the right of the dialogue box (the left side is where chat appears). The box is placed by the
-     * Wynncraft resource pack relative to the bottom centre of the screen; its right edge is about 127 GUI units
-     * right of centre (measured from a recording).
-     */
     public static void render(GuiGraphicsExtractor context) {
-        if (status.isEmpty()) return;
-        Minecraft client = Minecraft.getInstance();
-        int left = context.guiWidth() / 2 + 133;
-        int y = context.guiHeight() - 105;
-        for (Component line : status) {
-            context.text(client.font, line, left, y, 0xFFFFFFFF);
-            y += client.font.lineHeight + 2;
+        if (!status.isEmpty()) box(status).draw(context);
+    }
+
+    private static HudBox box(List<Component> lines) {
+        List<Component> shown = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            String part = i == 0 ? "state" : "details";
+            if (HUD.on(part)) shown.add(HudElement.tagged(lines.get(i).copy(), part));
         }
+        return HudBox.rows(HUD, shown);
+    }
+
+    /**
+     * To the right of the dialogue box (the left side is where chat appears). The box is placed by the Wynncraft
+     * resource pack relative to the bottom centre of the screen; its right edge is about 127 GUI units right of centre
+     * (measured from a recording).
+     */
+    private static String defaultPlacement() {
+        Window window = Minecraft.getInstance().getWindow();
+        float width = window.getGuiScaledWidth(), height = window.getGuiScaledHeight();
+        return (width / 2 + 131) / width + "," + (height - 107) / height + ",true";
     }
 }

@@ -1,5 +1,8 @@
 package cf.avicia.avomod2.client.renderer.totem;
 
+import cf.avicia.avomod2.client.hud.HudBox;
+import cf.avicia.avomod2.client.hud.HudElement;
+import cf.avicia.avomod2.client.hud.HudOption;
 import cf.avicia.avomod2.client.AvoMod2Client;
 import cf.avicia.avomod2.inventoryoverlay.item.DroppedBy;
 import cf.avicia.avomod2.inventoryoverlay.item.WynnItem;
@@ -34,6 +37,16 @@ import java.util.Set;
  * </ul>
  */
 public final class TotemPreview {
+    public static final HudElement HUD = new HudElement("totemPreview", "Totem preview", null, "0,0.35,true", 1F, 0x78000000,
+            TotemPreview::sample,
+            HudOption.part("title", "Title", 0x55FFFF, ""),
+            HudOption.color("text", "Mobs", 0xFFFFFF, "Spawn spots a totem placed here would cover, per mob."),
+            HudOption.part("drops", "Drops", 0xAAAAAA, "What the mob drops."),
+            HudOption.slider("maxMobs", "Mobs listed", 4, 1, 12, 1));
+    /** For the editor, which can be opened before the item data has loaded. */
+    private static final Map<String, List<String>> SAMPLE_DROPS = Map.of(
+            "Plasmatic Shellwalker", List.of("Glowing Shell", "Plasma Goo"), "Fungal Parasite", List.of("Paralyzing Spores"));
+
     /** A spawn spot of a named mob. */
     record MobSpot(String mob, TotemPlanner.Spot spot) {}
 
@@ -203,63 +216,49 @@ public final class TotemPreview {
     }
 
     /**
-     * The preview as a movable HUD element (key "totemPreview", "Edit AvoMod Locations"): a title line, then one line
+     * The preview as a movable HUD element (see {@link #HUD}): a title line, then one line
      * per mob with what it drops, e.g. "2 Plasmatic Shellwalker · Glowing Shell, Plasma Goo".
      */
     public static void renderHud(GuiGraphicsExtractor context) {
-        Minecraft client = Minecraft.getInstance();
-        if (preview == null || client.player == null) return;
-        getElementsToDraw(previewLines(preview)).draw(context);
+        if (preview == null || Minecraft.getInstance().player == null) return;
+        box(preview.counts()).draw(context);
     }
 
-    /** Text lines (legacy colour codes) for a coverage. */
-    static List<String> previewLines(Coverage c) {
-        List<String> lines = new ArrayList<>();
-        int total = c.counts().values().stream().mapToInt(Integer::intValue).sum();
-        if (total == 0) {
-            lines.add("§bTotem here: §7no known spawn spots in range");
-            return lines;
-        }
-        lines.add("§bTotem here: §fcovers " + total + " spawn spot" + (total == 1 ? "" : "s"));
-        int shown = 0;
-        for (Map.Entry<String, Integer> e : c.counts().entrySet()) {
-            if (shown++ == 4) {
-                lines.add("§7+" + (c.counts().size() - 4) + " more mobs");
+    /** @param counts spawn spots in range per mob */
+    private static List<Component> previewLines(Map<String, Integer> counts) {
+        int total = counts.values().stream().mapToInt(Integer::intValue).sum();
+        Component title = HUD.part("title", "Totem here: ");
+        if (total == 0) return List.of(title.copy().append(HUD.text("no known spawn spots in range", "drops")));
+        List<Component> lines = new ArrayList<>();
+        lines.add(title.copy().append(HUD.text("covers " + total + " spawn spot" + (total == 1 ? "" : "s"), "text")));
+        int maxMobs = (int) HUD.number("maxMobs"), shown = 0;
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            if (shown++ == maxMobs) {
+                lines.add(HUD.text("+" + (counts.size() - maxMobs) + " more mobs", "drops"));
                 break;
             }
-            lines.add("§f" + e.getValue() + " " + e.getKey() + dropsSuffix(e.getKey()));
+            lines.add(HUD.text(e.getValue() + " " + e.getKey(), "text").append(HUD.text(dropsSuffix(e.getKey()), "drops")));
         }
         return lines;
     }
 
     /** " · Glowing Shell, Plasma Goo" (at most two drops), or "" if unknown. */
     private static String dropsSuffix(String mob) {
-        List<String> drops = mobDrops.getOrDefault(mob, List.of());
+        List<String> drops = HUD.on("drops") ? mobDrops.getOrDefault(mob, SAMPLE_DROPS.getOrDefault(mob, List.of())) : List.of();
         if (drops.isEmpty()) return "";
         String shown = String.join(", ", drops.subList(0, Math.min(2, drops.size())));
-        return " §7· " + shown + (drops.size() > 2 ? " +" + (drops.size() - 2) : "");
+        return " · " + shown + (drops.size() > 2 ? " +" + (drops.size() - 2) : "");
     }
 
-    public static cf.avicia.avomod2.client.locationselements.ElementGroup getElementsToDraw(List<String> lines) {
-        Minecraft client = Minecraft.getInstance();
-        List<cf.avicia.avomod2.client.locationselements.Element> elements = new ArrayList<>();
-        float scale = 1F;
-        int rowHeight = 12;
-        int width = lines.stream().mapToInt(l -> client.font.width(l)).max().orElse(0) + 4;
-        float startX = cf.avicia.avomod2.client.configs.locations.LocationsHandler.getStartX("totemPreview", width, scale);
-        float startY = cf.avicia.avomod2.client.configs.locations.LocationsHandler.getStartY("totemPreview", scale);
-        for (int i = 0; i < lines.size(); i++) {
-            elements.add(new cf.avicia.avomod2.client.locationselements.RectangleElement(startX, startY + i * rowHeight, width, rowHeight,
-                    new java.awt.Color(0, 0, 0, 120)));
-            elements.add(new cf.avicia.avomod2.client.locationselements.TextElement(lines.get(i), startX + 2, startY + i * rowHeight + 2,
-                    java.awt.Color.WHITE));
-        }
-        return new cf.avicia.avomod2.client.locationselements.ElementGroup("totemPreview", scale, elements);
+    private static HudBox box(Map<String, Integer> counts) {
+        List<Component> lines = previewLines(counts);
+        return HudBox.rows(HUD, lines, lines.stream().mapToInt(HudBox::textWidth).max().orElse(0));
     }
 
-    /** Sample for the locations editor. */
-    public static List<String> sampleLines() {
-        return List.of("§bTotem here: §fcovers 3 spawn spots", "§f2 Plasmatic Shellwalker §7· Glowing Shell, Plasma Goo",
-                "§f1 Fungal Parasite §7· Paralyzing Spores");
+    private static HudBox sample() {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        counts.put("Plasmatic Shellwalker", 2);
+        counts.put("Fungal Parasite", 1);
+        return box(counts);
     }
 }

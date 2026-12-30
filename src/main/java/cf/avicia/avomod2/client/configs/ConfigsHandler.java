@@ -50,13 +50,20 @@ public class ConfigsHandler {
             new ConfigToggle("Misc", "Bomb Bell Tracker - Click to Switch World", "Enabled", "bombBellSwitchWorld"),
             new ConfigToggle("Misc", "Add emotes button to emotes menu", "Enabled", "emotesButton"),
             new ConfigToggle("Misc", "Show Season Rating Gaps on the Leaderboard", "Enabled", "seasonRatingLeaderboard"),
-            new ConfigToggle("Misc", "Spell Cost Display (cost of each spell + surcharge reset timer)", "Disabled", "spellCostHud"),
-            new ConfigToggle("Locations", "Edit AvoMod Locations", "Edit", "locations")
+            new ConfigToggle("Misc", "Spell Cost Display (cost of each spell)", "Disabled", "spellCostHud"),
+            new ConfigToggle("Misc", "Spell Cost Reset Timer (time until repeated casts stop costing extra)", "Disabled", "spellTimerHud"),
+            new ConfigToggle("HUD", "Move and restyle everything AvoMod shows on screen", "Edit", "locations")
     };
     public static void initializeConfigs() {
         configsFile = new CustomFile(getConfigPath("configs"));
         JsonObject configsJson = configsFile.readJson();
         boolean configsChanged = false;
+
+        // The timer used to be part of the spell cost display: whoever had that on keeps seeing both.
+        if (!configsJson.has("spellTimerHud") && configsJson.has("spellCostHud")) {
+            configsJson.add("spellTimerHud", configsJson.get("spellCostHud"));
+            configsChanged = true;
+        }
 
         for (Config config : configsArray) {
             JsonElement configElement = configsJson.get(config.configsKey);

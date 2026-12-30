@@ -1,15 +1,13 @@
 package cf.avicia.avomod2.client.eventhandlers.hudevents;
 
 import cf.avicia.avomod2.client.configs.ConfigsHandler;
-import cf.avicia.avomod2.client.configs.locations.LocationsHandler;
-import cf.avicia.avomod2.client.locationselements.Element;
-import cf.avicia.avomod2.client.locationselements.ElementGroup;
-import cf.avicia.avomod2.client.locationselements.RectangleElement;
-import cf.avicia.avomod2.client.locationselements.TextElement;
+import cf.avicia.avomod2.client.hud.HudBox;
+import cf.avicia.avomod2.client.hud.HudElement;
+import cf.avicia.avomod2.client.hud.HudOption;
 import cf.avicia.avomod2.utils.Utils;
-import java.awt.*;
 import java.util.*;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.BossEvent;
@@ -17,6 +15,18 @@ import net.minecraft.world.InteractionResult;
 import java.util.List;
 
 public class WarDPS {
+    public static final HudElement HUD = new HudElement("warDPS", "War info", "dpsInWars", "0,0.2,true", 1F, 0x64000000,
+            () -> box(224, 12523563, 24400, 36000, 215000, 198000, 187000, 67),
+            HudOption.part("title", "Title", 0x55FFFF, ""),
+            HudOption.part("time", "Time in war", 0xFFFFFF, "How long ago the war started."),
+            HudOption.part("ehp", "Tower EHP", 0x55FFFF, "The tower's effective health: its health including its defense."),
+            HudOption.part("towerDps", "Tower DPS", 0x55FFFF, "The least and most damage the tower does per second."),
+            HudOption.part("dps1", "Team DPS, 1 second", 0xFF5555, "Damage your team did to the tower in the last second."),
+            HudOption.part("dps5", "Team DPS, 5 seconds", 0xFF5555, "The average over the last 5 seconds."),
+            HudOption.part("dpsTotal", "Team DPS, whole war", 0xFFFF55, "The average since the first damage."),
+            HudOption.part("remaining", "Estimated time left", 0x55FF55, "How long the tower lasts at your average DPS."),
+            HudOption.color("text", "Labels", 0xFFFFFF, "The text in front of the numbers."));
+
     public static long warStartTime = -1;
     public static long firstDamageTime = -1;
     public static String previousTerritoryName = "";
@@ -109,7 +119,8 @@ public class WarDPS {
 
     public static void render(GuiGraphicsExtractor drawContext) {
         if (System.currentTimeMillis() - lastTimeInWar < 2000) {
-            getElementsToDraw(timeDisplay, ehpDisplay, lowerDpsDisplay, higherDpsDisplay).draw(drawContext);
+            box(timeDisplay, ehpDisplay, lowerDpsDisplay, higherDpsDisplay, dps, dpsFiveSec, dpsSinceStart, timeRemaining)
+                    .draw(drawContext);
         }
     }
 
@@ -153,37 +164,44 @@ public class WarDPS {
         AuraHandler.resetAura();
     }
 
-    public static ElementGroup getElementsToDraw(long time, double towerEhp, double lowerTowerDps, double upperTowerDps) {
-        String[] stats = new String[]{
-                String.format("%s Seconds", time),
-                String.format("Tower EHP: §b%s", Utils.getReadableNumber(towerEhp, 2)),
-                String.format("Tower DPS: §b%s-%s", Utils.getReadableNumber(lowerTowerDps, 2), Utils.getReadableNumber(upperTowerDps, 2)),
-                String.format("Team DPS/1s: §c%s", Utils.getReadableNumber(dps, 2)),
-                String.format("Team DPS/5s: §c%s", Utils.getReadableNumber(dpsFiveSec, 2)),
-                String.format("Team DPS (total): §e%s", Utils.getReadableNumber(dpsSinceStart, 2)),
-                String.format("Estimated Time Remaining: §a%ss", (int) timeRemaining)
-        };
+    private static HudBox box(long time, double towerEhp, double lowerTowerDps, double upperTowerDps, double dps,
+                              double dpsFiveSec, double dpsSinceStart, double timeRemaining) {
+        List<Component> stats = new ArrayList<>();
+        if (HUD.on("time")) stats.add(HUD.part("time", time + " Seconds"));
+        addStat(stats, "ehp", "Tower EHP: ", Utils.getReadableNumber(towerEhp, 2));
+        addStat(stats, "towerDps", "Tower DPS: ",
+                Utils.getReadableNumber(lowerTowerDps, 2) + "-" + Utils.getReadableNumber(upperTowerDps, 2));
+        addStat(stats, "dps1", "Team DPS/1s: ", Utils.getReadableNumber(dps, 2));
+        addStat(stats, "dps5", "Team DPS/5s: ", Utils.getReadableNumber(dpsFiveSec, 2));
+        addStat(stats, "dpsTotal", "Team DPS (total): ", Utils.getReadableNumber(dpsSinceStart, 2));
+        addStat(stats, "remaining", "Estimated Time Remaining: ", dpsSinceStart == 0 ? "Unknown" : (int) timeRemaining + "s");
 
-        if (dpsSinceStart == 0) {
-            stats[6] = "Estimated Time Remaining: Unknown";
-        }
+        Font font = Minecraft.getInstance().font;
+        Component title = HUD.on("title") ? HUD.part("title", "War Info") : null;
+        int textWidth = title == null ? 0 : font.width(title);
+        for (Component stat : stats) textWidth = Math.max(textWidth, font.width(stat));
+        int statsY = title == null ? 4 : 15;
+        int width = textWidth + 10, height = statsY + 3 + 10 * stats.size();
+        return new HudBox(HUD, width, height, (g, align) -> {
+            if (title == null && stats.isEmpty()) return;
+            boolean shadow = HUD.on("shadow");
+            g.fill(0, 0, width, height, HUD.color("background"));
+            if (title != null) g.text(font, title, 4 + align.offset(font.width(title), width - 8), 4, 0xFFFFFFFF, shadow);
+            for (int i = 0; i < stats.size(); i++) {
+                Component stat = stats.get(i);
+                g.text(font, stat, 4 + align.offset(font.width(stat), width - 8), statsY + 10 * i, 0xFFFFFFFF, shadow);
+            }
+        }, (regions, align) -> {
+            if (title != null) HudBox.addText(regions, title, 4 + align.offset(font.width(title), width - 8), 3, 1);
+            for (int i = 0; i < stats.size(); i++) {
+                Component stat = stats.get(i);
+                HudBox.addText(regions, stat, 4 + align.offset(font.width(stat), width - 8), statsY + 10 * i - 1, 1);
+            }
+        });
+    }
 
-        int maxWidth = Collections.max(Arrays.stream(stats).map(stat -> Minecraft.getInstance().font.width(stat)).toList());
-        List<Element> elementList = new ArrayList<>();
-        float y = LocationsHandler.getStartY("warDPS", 1F);
-        float x = LocationsHandler.getStartX("warDPS", maxWidth + 10, 1F);
-
-        elementList.add(new RectangleElement(x, y, maxWidth + 10, 18 + (10 * stats.length), new Color(0, 0, 0, 100)));
-        elementList.add(new TextElement("§bWar Info", x + 4, y + 4, Color.CYAN));
-
-        int additionalHeight = 15;
-        for (String stat : stats) {
-            x = LocationsHandler.getStartX("warDPS", Minecraft.getInstance().font.width(stat), 1F);
-            elementList.add(new TextElement(stat, x + 4, y + additionalHeight, Color.WHITE));
-            additionalHeight += 10;
-        }
-
-        return new ElementGroup("warDPS", 1F, elementList);
+    private static void addStat(List<Component> stats, String part, String label, String value) {
+        if (HUD.on(part)) stats.add(HUD.part(part, label, "text").append(HUD.part(part, value)));
     }
 
     public static Component onMessage(Component message) {
