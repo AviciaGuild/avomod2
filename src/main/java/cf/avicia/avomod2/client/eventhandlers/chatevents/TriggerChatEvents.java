@@ -18,6 +18,7 @@ public class TriggerChatEvents {
         if (ConfigsHandler.getConfigBoolean("disableAll")) return message;
 
 
+        cf.avicia.avomod2.itemtally.ItemTally.onChatMessage(message); // before anything can filter or edit it
         message = ShowRealName.onMessage(message);
         if (message == null) {
             return null;

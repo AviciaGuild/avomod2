@@ -16,6 +16,8 @@
     "InventoryOverlayRenderMixin",
     "ItemRenderMixin",
     "KeyBindingLabelMixin",
+    "MenuClickMixin",
+    "MenuOpenedMixin",
     "OnMouseScrollMixin",
     "RecipeBookScreenOverlayRenderMixin",
     "TimeStampsMixin"
