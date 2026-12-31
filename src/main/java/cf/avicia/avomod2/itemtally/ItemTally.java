@@ -539,6 +539,14 @@ public final class ItemTally {
         return openMenu == null ? null : menuKind;
     }
 
+    /** Also right after it opened, when it isn't being watched yet. */
+    static boolean inClassMenu() {
+        var player = Minecraft.getInstance().player;
+        if (player == null) return false;
+        if (player.containerMenu == openMenu) return menuKind == MenuKind.CLASS_MENU;
+        return player.containerMenu.containerId == openedId && pendingKind == MenuKind.CLASS_MENU;
+    }
+
     static String currentCharacter() {
         return character;
     }

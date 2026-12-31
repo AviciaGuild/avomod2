@@ -215,9 +215,42 @@ public class ItemTallyGameTest implements FabricClientGameTest {
                 ItemFinder.start("Dernic Axe T12", bank);
                 InventoryOverlay.isInteractedWith = false;
             });
+            ctx.runOnClient(c -> cf.avicia.avomod2.client.configs.ConfigsHandler.configs.addProperty("classWeaponIcons", "Enabled")); // off by default
             open(ctx, sp, "class_menu");
             settle(ctx);
             ctx.takeScreenshot("tally-10-find-class");
+            java.util.List<ItemStack> drawn = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+            cf.avicia.avomod2.client.customevents.RenderItemCallback.EVENT.register(drawn::add);
+            ctx.waitTicks(2);
+            check(ctx.computeOnClient(c -> {
+                var menu = c.player.containerMenu;
+                return drawn.stream().filter(s -> s != menu.getSlot(9).getItem() && ItemTally.itemName(s).equals("Warp")).distinct().count() >= 1
+                        && drawn.stream().anyMatch(s -> s == menu.getSlot(9).getItem()) && drawn.stream().anyMatch(s -> s == menu.getSlot(10).getItem());
+            }), "a known class has its main weapon drawn on its icon");
+            // Wynncraft's textures aren't here, so with something that looks like them
+            ctx.runOnClient(c -> {
+                var menu = c.player.containerMenu;
+                for (int slot : new int[]{9, 10}) menu.getSlot(slot).getItem().set(net.minecraft.core.component.DataComponents.ITEM_MODEL, net.minecraft.resources.Identifier.parse("avomod2-test:class_icon"));
+                drawn.stream().filter(i -> menu.slots.stream().noneMatch(slot -> slot.getItem() == i) && ItemTally.itemName(i).equals("Warp"))
+                        .forEach(i -> i.set(net.minecraft.core.component.DataComponents.ITEM_MODEL, net.minecraft.resources.Identifier.parse("avomod2-test:weapon")));
+            });
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("tally-10b-class-icons");
+            check(ctx.computeOnClient(c -> {
+                ItemStack icon = c.player.containerMenu.getSlot(9).getItem();
+                var state = new net.minecraft.client.renderer.item.TrackingItemStackRenderState();
+                c.getItemModelResolver().updateForTopItem(state, icon, net.minecraft.world.item.ItemDisplayContext.GUI, c.level, c.player, 0);
+                boolean hadSymbol = quads(state).anyMatch(q -> q.materialInfo().tintIndex() != 0);
+                ClassIcons.beforeSlots((net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) c.gui.screen());
+                ClassIcons.onItemResolved(icon, state);
+                FlatQuads.Bounds tile = FlatQuads.visibleBounds(state);
+                ItemStack w = icon.copy();
+                w.set(net.minecraft.core.component.DataComponents.ITEM_MODEL, net.minecraft.resources.Identifier.parse("avomod2-test:weapon"));
+                FlatQuads.Bounds weapon = ClassIcons.bounds(w);
+                System.out.println("[AVOTEST] tile " + tile + ", weapon " + weapon + ", scale " + ClassIcons.scale(weapon, tile));
+                return hadSymbol && quads(state).count() > 0 && quads(state).allMatch(q -> q.materialInfo().tintIndex() == 0)
+                        && weapon.width() > tile.width() && weapon.width() * ClassIcons.scale(weapon, tile) < tile.width() - 2;
+            }), "only the plain tile of the class icon is left, and the weapon fits in it");
             open(ctx, sp, "character_bank");
             settle(ctx);
             ctx.takeScreenshot("tally-11-find-item");
@@ -353,5 +386,9 @@ public class ItemTallyGameTest implements FabricClientGameTest {
     private static void check(boolean ok, String what) {
         System.out.println("[AVOTEST] " + (ok ? "ok: " : "FAILED: ") + what);
         if (!ok) throw new AssertionError(what);
+    }
+
+    private static java.util.stream.Stream<net.minecraft.client.resources.model.geometry.BakedQuad> quads(net.minecraft.client.renderer.item.ItemStackRenderState state) {
+        return java.util.Arrays.stream(state.layers).limit(state.activeLayerCount).flatMap(l -> l.quads.all().stream());
     }
 }

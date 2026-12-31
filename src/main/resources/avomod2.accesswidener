@@ -17,3 +17,9 @@ accessible	field	net/minecraft/client/gui/Hud	overlayMessageTime	I
 accessible	method	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	getHoveredSlot	()Lnet/minecraft/client/gui/components/inventory/SlotWidget;
 accessible	method	net/minecraft/world/entity/Display$TextDisplay	getText	()Lnet/minecraft/network/chat/Component;
 accessible	field	net/minecraft/client/gui/Hud	subtitle	Lnet/minecraft/network/chat/Component;
+accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState	activeLayerCount	I
+accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState	layers	[Lnet/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState;
+accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState	quads	Lnet/minecraft/client/resources/model/geometry/ItemQuads;
+accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState	extents	Ljava/util/function/Supplier;
+accessible	method	net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState	applyTransform	(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;)V
+accessible	field	net/minecraft/client/renderer/texture/SpriteContents	originalImage	Lcom/mojang/blaze3d/platform/NativeImage;

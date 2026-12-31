@@ -41,6 +41,7 @@ public class ConfigsHandler {
             new ConfigToggle("Inventory", "Add item overlay and search bar to inventories", "Enabled", "itemOverlay"),
             new ConfigToggle("Inventory", "Hide item overlay and show only search bar", "Disabled", "onlySearchBar"),
             new ConfigToggle("Inventory", "Keep track of all your items (saved only on this PC)", "Enabled", "itemTally"),
+            new ConfigToggle("Inventory", "Show main weapons as the icons in the class menu", "Disabled", "classWeaponIcons"),
             new ConfigToggle("Inventory", "Add custom textures to crafted consumables", "Enabled", "customTexturesCraftedConsumables"),
             new ConfigToggle("Inventory", "Middle click to search in trade market", "Enabled", "tradeMarketMiddleClickSearch"),
             new ConfigToggle("Misc", "Add profession highlighter to containers", "Enabled", "profHighlighter"),

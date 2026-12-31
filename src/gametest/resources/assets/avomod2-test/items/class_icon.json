@@ -1,0 +1,13 @@
+{
+  "oversized_in_gui": true,
+  "model": {
+    "type": "minecraft:model",
+    "model": "avomod2-test:item/class_icon",
+    "tints": [
+      {
+        "type": "minecraft:potion",
+        "default": -30417
+      }
+    ]
+  }
+}

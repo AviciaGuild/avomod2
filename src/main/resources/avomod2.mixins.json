@@ -11,6 +11,7 @@
     "BossBarMixin",
     "CancelContainerCloseMixin",
     "ChatRenderMixin",
+    "ClassIconsMixin",
     "TextDisplayMixin",
     "InventoryMouseClickedMixin",
     "InventoryOverlayRenderMixin",
